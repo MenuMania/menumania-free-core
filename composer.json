@@ -1,0 +1,25 @@
+{
+  "name": "menumania/free-core",
+  "description": "Independent clean-room domain contracts for MenuMania Free products",
+  "type": "library",
+  "license": "AGPL-3.0-only",
+  "require": {
+    "php": "^8.0"
+  },
+  "require-dev": {
+    "phpunit/phpunit": "^9.6"
+  },
+  "autoload": {
+    "psr-4": {
+      "MenuMania\\FreeCore\\": "src/"
+    }
+  },
+  "autoload-dev": {
+    "psr-4": {
+      "MenuMania\\FreeCore\\Tests\\": "tests/"
+    }
+  },
+  "scripts": {
+    "test": "phpunit"
+  }
+}
