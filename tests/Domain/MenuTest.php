@@ -84,4 +84,45 @@ final class MenuTest extends TestCase
             new MenuItem('item-1', 'category-1', 'Coffee', new Money(200, 'IRR')),
         ]);
     }
+
+    public function testUpdatesTitleAndPublicationStatusImmutably(): void
+    {
+        $menu = new Menu('menu-1', 'Cafe');
+        $updated = $menu->withTitle('New Cafe')->withPublicationStatus(true);
+
+        self::assertSame('Cafe', $menu->title());
+        self::assertFalse($menu->isPublished());
+        self::assertSame('New Cafe', $updated->title());
+        self::assertTrue($updated->isPublished());
+    }
+
+    public function testRemovesItemBeforeRemovingItsCategory(): void
+    {
+        $category = new Category('category-1', 'menu-1', 'Drinks');
+        $item = new MenuItem('item-1', 'category-1', 'Tea', new Money(100, 'IRR'));
+        $menu = new Menu('menu-1', 'Cafe', 'fa-IR', 'rtl', false, [$category], [$item]);
+
+        $updated = $menu->withoutItem('item-1')->withoutCategory('category-1');
+
+        self::assertCount(1, $menu->items());
+        self::assertCount(1, $menu->categories());
+        self::assertSame([], $updated->items());
+        self::assertSame([], $updated->categories());
+    }
+
+    public function testCannotRemoveCategoryThatStillContainsItems(): void
+    {
+        $category = new Category('category-1', 'menu-1', 'Drinks');
+        $item = new MenuItem('item-1', 'category-1', 'Tea', new Money(100, 'IRR'));
+        $menu = new Menu('menu-1', 'Cafe', 'fa-IR', 'rtl', false, [$category], [$item]);
+
+        $this->expectException(DomainValidationException::class);
+        $menu->withoutCategory('category-1');
+    }
+
+    public function testRejectsRemovalOfUnknownItem(): void
+    {
+        $this->expectException(DomainValidationException::class);
+        (new Menu('menu-1', 'Cafe'))->withoutItem('missing');
+    }
 }
