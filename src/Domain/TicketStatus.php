@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace MenuMania\\FreeCore\\Domain;
+namespace MenuMania\FreeCore\Domain;
 
 /**
  * Ticket lifecycle values and the complete allowed transition graph.
