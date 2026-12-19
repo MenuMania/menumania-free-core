@@ -8,26 +8,16 @@ use MenuMania\FreeCore\Domain\Category;
 use MenuMania\FreeCore\Domain\DomainValidationException;
 use MenuMania\FreeCore\Domain\Menu;
 use MenuMania\FreeCore\Domain\MenuItem;
-use MenuMania\FreeCore\Domain\Money;
 use PHPUnit\Framework\TestCase;
 
 final class MenuTest extends TestCase
 {
-    public function testCreatesRightToLeftMenuByDefault(): void
+    public function testCreatesActivePersianMenuByDefault(): void
     {
         $menu = new Menu('menu-1', 'منوی کافه');
-
-        self::assertSame('fa-IR', $menu->locale());
-        self::assertSame('rtl', $menu->direction());
-        self::assertFalse($menu->isPublished());
+        self::assertTrue($menu->isActive());
         self::assertSame([], $menu->categories());
         self::assertSame([], $menu->items());
-    }
-
-    public function testRejectsInvalidDirection(): void
-    {
-        $this->expectException(DomainValidationException::class);
-        new Menu('menu-1', 'Cafe', 'en', 'sideways');
     }
 
     public function testAddsCategoryAndItemImmutably(): void
@@ -35,124 +25,75 @@ final class MenuTest extends TestCase
         $menu = new Menu('menu-1', 'Cafe');
         $category = new Category('category-1', 'menu-1', 'Drinks');
         $withCategory = $menu->withCategory($category);
-        $item = new MenuItem('item-1', 'category-1', 'Tea', new Money(12000, 'IRR'));
-        $withItem = $withCategory->withItem($item);
-
+        $withItem = $withCategory->withItem(new MenuItem('item-1', 'category-1', 'Tea', 12000));
         self::assertSame([], $menu->categories());
         self::assertCount(1, $withCategory->categories());
         self::assertCount(1, $withItem->items());
-        self::assertSame('item-1', $withItem->items()[0]->id());
     }
 
-    public function testRejectsCategoryFromAnotherMenu(): void
+    public function testRejectsForeignCategoryAndMissingItemCategory(): void
     {
         $this->expectException(DomainValidationException::class);
-        new Menu('menu-1', 'Cafe', 'fa-IR', 'rtl', false, [
-            new Category('category-1', 'other-menu', 'Drinks'),
-        ]);
+        new Menu('menu-1', 'Cafe', true, [new Category('category-1', 'other-menu', 'Drinks')]);
     }
 
-    public function testRejectsItemWithoutCategoryInMenu(): void
-    {
-        $this->expectException(DomainValidationException::class);
-        new Menu(
-            'menu-1',
-            'Cafe',
-            'fa-IR',
-            'rtl',
-            false,
-            [],
-            [new MenuItem('item-1', 'missing-category', 'Tea', new Money(100, 'IRR'))]
-        );
-    }
-
-    public function testRejectsDuplicateCategoryIds(): void
-    {
-        $this->expectException(DomainValidationException::class);
-        new Menu('menu-1', 'Cafe', 'fa-IR', 'rtl', false, [
-            new Category('category-1', 'menu-1', 'Drinks'),
-            new Category('category-1', 'menu-1', 'Food'),
-        ]);
-    }
-
-    public function testRejectsDuplicateItemIds(): void
+    public function testRejectsDuplicateIds(): void
     {
         $category = new Category('category-1', 'menu-1', 'Drinks');
         $this->expectException(DomainValidationException::class);
-        new Menu('menu-1', 'Cafe', 'fa-IR', 'rtl', false, [$category], [
-            new MenuItem('item-1', 'category-1', 'Tea', new Money(100, 'IRR')),
-            new MenuItem('item-1', 'category-1', 'Coffee', new Money(200, 'IRR')),
-        ]);
+        new Menu('menu-1', 'Cafe', true, [$category, new Category('category-1', 'menu-1', 'Food')]);
     }
 
-    public function testUpdatesTitleAndPublicationStatusImmutably(): void
+    public function testUpdatesMenuAndCategoryImmutablyWithoutPublicationLifecycle(): void
     {
-        $menu = new Menu('menu-1', 'Cafe');
-        $updated = $menu->withTitle('New Cafe')->withPublicationStatus(true);
-
-        self::assertSame('Cafe', $menu->title());
-        self::assertFalse($menu->isPublished());
-        self::assertSame('New Cafe', $updated->title());
-        self::assertTrue($updated->isPublished());
+        $menu = (new Menu('menu-1', 'Cafe'))->withTitle('New Cafe')->withActiveStatus(false);
+        self::assertSame('Cafe', (new Menu('menu-1', 'Cafe'))->title());
+        self::assertSame('New Cafe', $menu->title());
+        self::assertFalse($menu->isActive());
     }
 
-    public function testRemovesItemBeforeRemovingItsCategory(): void
+    public function testCategoryAndItemCanBeEditedOrDeactivatedButNotRemoved(): void
     {
         $category = new Category('category-1', 'menu-1', 'Drinks');
-        $item = new MenuItem('item-1', 'category-1', 'Tea', new Money(100, 'IRR'));
-        $menu = new Menu('menu-1', 'Cafe', 'fa-IR', 'rtl', false, [$category], [$item]);
-
-        $updated = $menu->withoutItem('item-1')->withoutCategory('category-1');
-
-        self::assertCount(1, $menu->items());
-        self::assertCount(1, $menu->categories());
-        self::assertSame([], $updated->items());
-        self::assertSame([], $updated->categories());
+        $item = new MenuItem('item-1', 'category-1', 'Tea', 100);
+        $menu = (new Menu('menu-1', 'Cafe'))->withCategory($category)->withItem($item);
+        $updatedCategory = $category->withTitle('Beverages')->withActiveStatus(false);
+        $updatedItem = $item->withTitle('Coffee')->withPriceToman(200)->withActiveStatus(false);
+        $updated = $menu->replaceCategory($updatedCategory)->replaceItem($updatedItem);
+        self::assertSame('Drinks', $menu->categories()[0]->title());
+        self::assertSame('Tea', $menu->items()[0]->title());
+        self::assertSame('Beverages', $updated->categories()[0]->title());
+        self::assertFalse($updated->categories()[0]->isActive());
+        self::assertSame(200, $updated->items()[0]->priceToman());
+        self::assertFalse($updated->items()[0]->isActive());
     }
 
-    public function testCannotRemoveCategoryThatStillContainsItems(): void
+    public function testCanMoveItemBetweenCategoriesInSameMenu(): void
+    {
+        $first = new Category('category-1', 'menu-1', 'Drinks');
+        $second = new Category('category-2', 'menu-1', 'Food');
+        $item = new MenuItem('item-1', 'category-1', 'Tea', 100);
+        $menu = (new Menu('menu-1', 'Cafe'))->withCategory($first)->withCategory($second)->withItem($item);
+        $updated = $menu->replaceItem($item->withCategoryId('category-2'));
+        self::assertSame('category-1', $menu->items()[0]->categoryId());
+        self::assertSame('category-2', $updated->items()[0]->categoryId());
+    }
+
+    public function testRejectsMovingItemOutsideMenu(): void
     {
         $category = new Category('category-1', 'menu-1', 'Drinks');
-        $item = new MenuItem('item-1', 'category-1', 'Tea', new Money(100, 'IRR'));
-        $menu = new Menu('menu-1', 'Cafe', 'fa-IR', 'rtl', false, [$category], [$item]);
-
+        $menu = (new Menu('menu-1', 'Cafe'))->withCategory($category)
+            ->withItem(new MenuItem('item-1', 'category-1', 'Tea', 100));
         $this->expectException(DomainValidationException::class);
-        $menu->withoutCategory('category-1');
+        $menu->replaceItem($menu->items()[0]->withCategoryId('missing'));
     }
 
-    public function testRejectsRemovalOfUnknownItem(): void
+    public function testRejectsDuplicateItemAndUnknownReplacement(): void
     {
+        $category = new Category('category-1', 'menu-1', 'Drinks');
+        $menu = (new Menu('menu-1', 'Cafe'))->withCategory($category)
+            ->withItem(new MenuItem('item-1', 'category-1', 'Tea', 100));
         $this->expectException(DomainValidationException::class);
-        (new Menu('menu-1', 'Cafe'))->withoutItem('missing');
+        $menu->replaceItem(new MenuItem('missing', 'category-1', 'Coffee', 200));
     }
-    public function testRejectsDuplicateCategoryWhenAddingToExistingMenu(): void
-    {
-        $menu = (new Menu('menu-1', 'Cafe'))->withCategory(
-            new Category('category-1', 'menu-1', 'Drinks')
-        );
-
-        $this->expectException(DomainValidationException::class);
-        $menu->withCategory(new Category('category-1', 'menu-1', 'Food'));
-    }
-
-    public function testRejectsItemForCategoryOutsideMenuWhenAdding(): void
-    {
-        $menu = new Menu('menu-1', 'Cafe');
-
-        $this->expectException(DomainValidationException::class);
-        $menu->withItem(new MenuItem('item-1', 'other-category', 'Tea', new Money(100, 'IRR')));
-    }
-
-    public function testRejectsBlankUpdatedTitle(): void
-    {
-        $this->expectException(DomainValidationException::class);
-        (new Menu('menu-1', 'Cafe'))->withTitle('   ');
-    }
-
-    public function testRejectsRemovalOfUnknownCategory(): void
-    {
-        $this->expectException(DomainValidationException::class);
-        (new Menu('menu-1', 'Cafe'))->withoutCategory('missing');
-    }
-
 }

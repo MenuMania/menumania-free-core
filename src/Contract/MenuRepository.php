@@ -15,8 +15,10 @@ use MenuMania\FreeCore\Domain\Menu;
  *
  * Tenant scoping and authorization belong to the consuming application's
  * adapter boundary; implementations must enforce the caller's tenant context
- * on every read, write and delete. The Core itself has no tenant or database
- * dependency.
+ * on every read and write. The Core itself has no tenant or database dependency.
+ *
+ * This contract intentionally exposes no permanent-delete operation. Domain
+ * records are deactivated through immutable state changes and retained.
  */
 interface MenuRepository
 {
@@ -25,7 +27,4 @@ interface MenuRepository
 
     /** Atomically create or replace the complete aggregate. */
     public function save(Menu $menu): void;
-
-    /** Delete the complete aggregate and its owned records. */
-    public function delete(string $menuId): void;
 }
