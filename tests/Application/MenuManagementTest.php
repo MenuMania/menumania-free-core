@@ -110,8 +110,8 @@ final class MenuManagementTest extends TestCase
     {
         [$service, $repository] = $this->service($this->baseMenu());
 
-        $service->deactivateCategory('menu-1', 'category-1');
         $service->deactivateMenuItem('menu-1', 'item-1');
+        $service->deactivateCategory('menu-1', 'category-1');
 
         $saved = $repository->menu();
         self::assertCount(2, $saved->categories());
