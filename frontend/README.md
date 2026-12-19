@@ -8,6 +8,16 @@ This directory contains the shared cafe merchant-panel UI for MenuMania Core.
 - Glisse (MIT) as an installed dependency for Liquid Glass components
 - RTL-first layout with responsive and reduced-motion fallbacks
 
+## Implemented workflows
+- Read the current menu and show category/item active state separately from item availability.
+- Create and rename categories; activate/deactivate categories.
+- Create and edit menu items (title, non-negative integer price in toman, description, availability, opaque media reference).
+- Move active menu items between active categories.
+- Activate/deactivate menu items. Core refuses to activate an item while its parent category is inactive.
+- Show loading, empty, validation, operation success and error states.
+
+There is no hard-delete action. Media upload/storage is not implemented here; a host may resolve an opaque media reference through its own media adapter.
+
 ## Host integration
 The UI accepts a `MerchantPanelAdapter` implementation. A host must provide it when integrating the panel. The adapter maps calls to Core Application services and host-owned transport.
 

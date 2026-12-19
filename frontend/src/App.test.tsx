@@ -39,7 +39,27 @@ describe("merchant panel workflows", () => {
     render(<App adapter={makeAdapter()} />);
     expect(await screen.findByText("چای")).toBeTruthy();
     expect(screen.getByText("موجود")).toBeTruthy();
-    expect(screen.getByText("فعال")).toBeTruthy();
+    expect(screen.getAllByText("فعال").length).toBeGreaterThan(0);
+  });
+
+  it("shows loading while the host query is pending", async () => {
+    let resolveMenu: (menu: MenuSnapshot) => void = () => undefined;
+    const pending = new Promise<MenuSnapshot>(resolve => { resolveMenu = resolve; });
+    render(<App adapter={makeAdapter({getMenu:vi.fn(() => pending)})} />);
+    expect(screen.getByRole("status").textContent).toContain("در حال دریافت");
+    resolveMenu(baseMenu);
+    expect(await screen.findByText("چای")).toBeTruthy();
+  });
+
+  it("shows a readable query error", async () => {
+    render(<App adapter={makeAdapter({getMenu:vi.fn().mockRejectedValue(new Error("offline"))})} />);
+    expect(await screen.findByRole("alert")).toBeTruthy();
+    expect(screen.getByText(/دریافت اطلاعات منو انجام نشد/)).toBeTruthy();
+  });
+
+  it("shows the empty state when the menu has no categories", async () => {
+    render(<App adapter={makeAdapter({getMenu:vi.fn().mockResolvedValue({...baseMenu,categories:[]})})} />);
+    expect(await screen.findByText("هنوز دسته‌بندی‌ای ثبت نشده است")).toBeTruthy();
   });
 
   it("creates a category through the adapter", async () => {
@@ -83,7 +103,7 @@ describe("merchant panel workflows", () => {
   it("edits an item and preserves its availability choice", async () => {
     const adapter=makeAdapter(); render(<App adapter={adapter} />);
     await screen.findByText("چای");
-    fireEvent.click(screen.getByRole("button",{name:"ویرایش"}));
+    fireEvent.click(screen.getAllByRole("button",{name:"ویرایش"})[1]);
     fireEvent.change(screen.getByLabelText("نام آیتم"),{target:{value:"چای سبز"}});
     fireEvent.change(screen.getByLabelText("قیمت (تومان)"),{target:{value:"30000"}});
     fireEvent.click(screen.getByRole("button",{name:"ذخیره آیتم"}));
