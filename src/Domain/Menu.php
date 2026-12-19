@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace MenuMania\\FreeCore\\Domain;
+namespace MenuMania\FreeCore\Domain;
 
 final class Menu
 {
