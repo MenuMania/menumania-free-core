@@ -12,6 +12,7 @@ final class MenuItemView
     private ?string $description;
     private int $priceToman;
     private bool $available;
+    private bool $active;
     private int $sortOrder;
     private ?string $mediaReference;
 
@@ -21,6 +22,7 @@ final class MenuItemView
         ?string $description,
         int $priceToman,
         bool $available,
+        bool $active,
         int $sortOrder,
         ?string $mediaReference
     ) {
@@ -29,6 +31,7 @@ final class MenuItemView
         $this->description = $description;
         $this->priceToman = $priceToman;
         $this->available = $available;
+        $this->active = $active;
         $this->sortOrder = $sortOrder;
         $this->mediaReference = $mediaReference;
     }
@@ -38,6 +41,7 @@ final class MenuItemView
     public function description(): ?string { return $this->description; }
     public function priceToman(): int { return $this->priceToman; }
     public function isAvailable(): bool { return $this->available; }
+    public function isActive(): bool { return $this->active; }
     public function sortOrder(): int { return $this->sortOrder; }
     public function mediaReference(): ?string { return $this->mediaReference; }
 }
