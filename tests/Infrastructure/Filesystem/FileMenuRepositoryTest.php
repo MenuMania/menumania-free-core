@@ -185,6 +185,33 @@ final class FileMenuRepositoryTest extends TestCase
         }
     }
 
+
+    public function testPerAggregateLockFileSupportsExclusiveLocking(): void
+    {
+        $repository = new FileMenuRepository($this->directory);
+        $repository->save(new Menu('menu-1', 'Cafe'));
+
+        $lockPath = $this->directory . DIRECTORY_SEPARATOR . hash('sha256', 'menu-1') . '.lock';
+        self::assertSame(0600, fileperms($lockPath) & 0777);
+
+        $first = fopen($lockPath, 'c+b');
+        $second = fopen($lockPath, 'c+b');
+        self::assertNotFalse($first);
+        self::assertNotFalse($second);
+
+        try {
+            self::assertTrue(flock($first, LOCK_EX | LOCK_NB));
+            self::assertFalse(flock($second, LOCK_EX | LOCK_NB));
+            self::assertTrue(flock($first, LOCK_UN));
+            self::assertTrue(flock($second, LOCK_EX | LOCK_NB));
+        } finally {
+            flock($first, LOCK_UN);
+            flock($second, LOCK_UN);
+            fclose($first);
+            fclose($second);
+        }
+    }
+
     private function dataPath(string $menuId): string
     {
         return $this->directory . DIRECTORY_SEPARATOR . hash('sha256', $menuId) . '.json';
