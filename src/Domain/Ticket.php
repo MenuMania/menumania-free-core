@@ -106,6 +106,9 @@ final class Ticket
 
     public function appendMessage(TicketMessage $message): self
     {
+        if ($this->status === TicketStatus::CLOSED) {
+            throw new DomainValidationException('Closed tickets cannot receive new messages.');
+        }
         if ($message->ticketId() !== $this->id) {
             throw new DomainValidationException('Message belongs to a different ticket.');
         }
