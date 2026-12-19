@@ -73,7 +73,8 @@ jobs:
           base="https://github.com/gitleaks/gitleaks/releases/download/v${version}"
           curl --fail --silent --show-error --location "${base}/${archive}" --output /tmp/gitleaks.tar.gz
           curl --fail --silent --show-error --location "${base}/gitleaks_${version}_checksums.txt" --output /tmp/gitleaks_checksums.txt
-          grep " ${archive}$" /tmp/gitleaks_checksums.txt | sha256sum --check --status
+          cp /tmp/gitleaks.tar.gz "/tmp/${archive}"
+          (cd /tmp && grep " ${archive}$" gitleaks_checksums.txt | sha256sum --check --status)
           tar -xzf /tmp/gitleaks.tar.gz -C /tmp gitleaks
           sudo install /tmp/gitleaks /usr/local/bin/gitleaks
           gitleaks version
