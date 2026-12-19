@@ -130,6 +130,34 @@ final class MenuManagementTest extends TestCase
         self::assertTrue($repository->menu()->items()[0]->isActive());
     }
 
+
+    public function testCannotAddItemToInactiveCategory(): void
+    {
+        [$service] = $this->service($this->baseMenu());
+        $service->deactivateCategory('menu-1', 'category-1');
+
+        $this->expectException(DomainValidationException::class);
+        $service->addMenuItem('menu-1', 'category-1', 'Coffee', 250);
+    }
+
+    public function testCannotUpdateItemUnderInactiveCategory(): void
+    {
+        [$service] = $this->service($this->baseMenu());
+        $service->deactivateCategory('menu-1', 'category-1');
+
+        $this->expectException(DomainValidationException::class);
+        $service->updateMenuItem('menu-1', 'item-1', 'Tea', 100, null, true, null);
+    }
+
+    public function testCannotUpdateAnInactiveItem(): void
+    {
+        [$service] = $this->service($this->baseMenu());
+        $service->deactivateMenuItem('menu-1', 'item-1');
+
+        $this->expectException(DomainValidationException::class);
+        $service->updateMenuItem('menu-1', 'item-1', 'Tea', 100, null, true, null);
+    }
+
     public function testAvailabilityAndActiveStatusRemainIndependent(): void
     {
         [$service, $repository] = $this->service($this->baseMenu());
