@@ -2,15 +2,14 @@
 
 declare(strict_types=1);
 
-namespace MenuMania\\FreeCore\\Application;
+namespace MenuMania\FreeCore\Application;
 
-use MenuMania\\FreeCore\\Application\\ReadModel\\CategoryView;
-use MenuMania\\FreeCore\\Application\\ReadModel\\MenuItemView;
-use MenuMania\\FreeCore\\Application\\ReadModel\\MenuView;
-use MenuMania\\FreeCore\\Contract\\MenuRepository;
-use MenuMania\\FreeCore\\Domain\\Category;
-use MenuMania\\FreeCore\\Domain\\Menu;
-use MenuMania\\FreeCore\\Domain\\MenuItem;
+use MenuMania\FreeCore\Application\ReadModel\CategoryView;
+use MenuMania\FreeCore\Application\ReadModel\MenuItemView;
+use MenuMania\FreeCore\Application\ReadModel\MenuView;
+use MenuMania\FreeCore\Contract\MenuRepository;
+use MenuMania\FreeCore\Domain\Category;
+use MenuMania\FreeCore\Domain\MenuItem;
 
 /**
  * Read-only merchant-panel queries.
