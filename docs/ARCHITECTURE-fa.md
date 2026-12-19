@@ -35,14 +35,11 @@
 - تشخیص واقعی نوع محتوا، محدودیت اندازه، مجوز دسترسی، پاک‌سازی فایل یتیم و نگهداری خارج از web root مسئولیت آداپتور مصرف‌کننده است.
 - حذف رسانه و رفتار referenceهای ناموجود باید در تست قراردادی هر adapter مشخص و ثابت شود.
 
-## 5. قراردادهای پیشنهادی برای مراحل بعد
-این قراردادها هنوز پیاده‌سازی نشده‌اند و پیش از افزودن به API باید در Issue #2 تصمیم‌گیری شوند:
-- `Clock`: زمان قابل تزریق برای تست انقضا/زمان‌بندی.
-- `IdGenerator`: تولید شناسهٔ یکتا با قابلیت جایگزینی در تست.
-- `SettingsProvider`: خواندن تنظیمات عمومی بدون افشای secrets.
-- `IdentityContext` یا `AccessPolicy`: قرارداد حداقلی مجوز؛ احراز هویت واقعی متعلق به محصول مصرف‌کننده است.
-- schema versioning و atomic write/recovery برای فایل‌های Self-host.
-- AuthProvider، TenantResolver، QuotaPolicy، UpdateChannel، Branding و Events در صورت نیاز قطعی محصولات؛ این‌ها نباید بی‌دلیل به Core تحمیل شوند.
+## 5. قراردادهای موجود و توسعهٔ احتمالی
+- `Clock` و `IdGenerator` در حال حاضر interfaceهای موجود Core هستند؛ پیاده‌سازی زمان و تولید شناسه به مصرف‌کننده/آداپتور واگذار می‌شود.
+- `SettingsProvider`، `IdentityContext` یا `AccessPolicy` در حال حاضر پیاده‌سازی نشده‌اند و فقط با نیازمندی مکتوب و Issue مستقل قابل بررسی‌اند.
+- schema versioning و atomic write/recovery برای فایل‌های Self-host در مسئولیت آداپتور فایل‌محور است؛ هر قرارداد مشترک serialization باید ابتدا در [Issue #9](https://github.com/MenuMania/menumania-free-core/issues/9) تعیین تکلیف شود.
+- AuthProvider، TenantResolver، QuotaPolicy، UpdateChannel، Branding و Events نباید بدون نیاز قطعی محصولات به Core تحمیل شوند.
 
 هیچ interface برای اتصال به دیتابیس مشخصی در Core لازم نیست؛ آداپتور Cloud آن را در مخزن Cloud پیاده می‌کند. قرارداد storage نباید Self-host را مجبور به نصب DB کند.
 
