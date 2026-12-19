@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace MenuMania\\FreeCore\\Application;
+namespace MenuMania\FreeCore\Application;
 
-use MenuMania\\FreeCore\\Contract\\IdGenerator;
-use MenuMania\\FreeCore\\Contract\\MenuRepository;
-use MenuMania\\FreeCore\\Domain\\Category;
-use MenuMania\\FreeCore\\Domain\\DomainValidationException;
-use MenuMania\\FreeCore\\Domain\\Menu;
-use MenuMania\\FreeCore\\Domain\\MenuItem;
+use MenuMania\FreeCore\Contract\IdGenerator;
+use MenuMania\FreeCore\Contract\MenuRepository;
+use MenuMania\FreeCore\Domain\Category;
+use MenuMania\FreeCore\Domain\DomainValidationException;
+use MenuMania\FreeCore\Domain\Menu;
+use MenuMania\FreeCore\Domain\MenuItem;
 
 /**
  * Framework-independent application workflows for merchant menu management.
