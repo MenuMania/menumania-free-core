@@ -103,7 +103,9 @@ final class FileMenuRepository implements MenuRepository
             }
 
             try {
-                @chmod($temporaryPath, 0600);
+                if (!@chmod($temporaryPath, 0600)) {
+                    throw new FileMenuRepositoryException('The temporary menu data file permissions could not be secured.');
+                }
                 $this->writeAll($stream, $payload);
                 if (!fflush($stream)) {
                     throw new FileMenuRepositoryException('The menu data could not be flushed.');
@@ -115,9 +117,6 @@ final class FileMenuRepository implements MenuRepository
             // The temporary file is in the same directory, so rename is atomic
             // on the target filesystem. This guarantees atomic visibility, not
             // power-loss durability (fsync is intentionally not claimed).
-            if (is_link($targetPath)) {
-                throw new FileMenuRepositoryException('The target menu data file is unsafe.');
-            }
             if (!@rename($temporaryPath, $targetPath)) {
                 throw new FileMenuRepositoryException('The menu data could not be committed.');
             }
@@ -357,7 +356,10 @@ final class FileMenuRepository implements MenuRepository
             throw new FileMenuRepositoryException('The menu lock file could not be opened.');
         }
 
-        @chmod($path, 0600);
+        if (!@chmod($path, 0600)) {
+            fclose($stream);
+            throw new FileMenuRepositoryException('The menu lock file permissions could not be secured.');
+        }
         $openedStat = fstat($stream);
         $pathStat = @lstat($path);
         if (
