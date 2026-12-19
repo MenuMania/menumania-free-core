@@ -79,6 +79,41 @@ final class MenuTest extends TestCase
         self::assertSame('category-2', $updated->items()[0]->categoryId());
     }
 
+    public function testReplacingUnknownCategoryIsRejected(): void
+    {
+        $menu = (new Menu('menu-1', 'Cafe'))->withCategory(
+            new Category('category-1', 'menu-1', 'Drinks')
+        );
+
+        $this->expectException(DomainValidationException::class);
+        $menu->replaceCategory(new Category('missing', 'menu-1', 'Food'));
+    }
+
+    public function testReplacingCategoryFromAnotherMenuIsRejected(): void
+    {
+        $menu = (new Menu('menu-1', 'Cafe'))->withCategory(
+            new Category('category-1', 'menu-1', 'Drinks')
+        );
+
+        $this->expectException(DomainValidationException::class);
+        $menu->replaceCategory(new Category('category-1', 'other-menu', 'Food'));
+    }
+
+    public function testItemAvailabilityAndActiveStatusAreIndependent(): void
+    {
+        $item = new MenuItem('item-1', 'category-1', 'Tea', 100, null, false, 0, null, true);
+        self::assertFalse($item->isAvailable());
+        self::assertTrue($item->isActive());
+
+        $deactivated = $item->withActiveStatus(false);
+        self::assertFalse($deactivated->isAvailable());
+        self::assertFalse($deactivated->isActive());
+
+        $available = $deactivated->withAvailability(true);
+        self::assertTrue($available->isAvailable());
+        self::assertFalse($available->isActive());
+    }
+
     public function testRejectsMovingItemOutsideMenu(): void
     {
         $category = new Category('category-1', 'menu-1', 'Drinks');

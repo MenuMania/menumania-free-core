@@ -33,6 +33,26 @@ final class MenuInvariantTest extends TestCase
         new Menu('other-menu', 'Other Cafe', true, [$category], [$item]);
     }
 
+    public function testRejectsDuplicateMenuItemIdsInConstructor(): void
+    {
+        $category = new Category('category-1', 'menu-1', 'Drinks');
+        $first = new MenuItem('item-1', 'category-1', 'Tea', 100);
+        $second = new MenuItem('item-1', 'category-1', 'Coffee', 200);
+
+        $this->expectException(DomainValidationException::class);
+        new Menu('menu-1', 'Cafe', true, [$category], [$first, $second]);
+    }
+
+    public function testRejectsAddingAnItemWithAnExistingId(): void
+    {
+        $category = new Category('category-1', 'menu-1', 'Drinks');
+        $menu = (new Menu('menu-1', 'Cafe'))->withCategory($category)
+            ->withItem(new MenuItem('item-1', 'category-1', 'Tea', 100));
+
+        $this->expectException(DomainValidationException::class);
+        $menu->withItem(new MenuItem('item-1', 'category-1', 'Coffee', 200));
+    }
+
     public function testAddingItemDoesNotMutateOriginalAggregate(): void
     {
         $category = new Category('category-1', 'menu-1', 'Drinks');
