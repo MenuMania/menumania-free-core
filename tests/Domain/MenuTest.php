@@ -125,4 +125,34 @@ final class MenuTest extends TestCase
         $this->expectException(DomainValidationException::class);
         (new Menu('menu-1', 'Cafe'))->withoutItem('missing');
     }
+    public function testRejectsDuplicateCategoryWhenAddingToExistingMenu(): void
+    {
+        $menu = (new Menu('menu-1', 'Cafe'))->withCategory(
+            new Category('category-1', 'menu-1', 'Drinks')
+        );
+
+        $this->expectException(DomainValidationException::class);
+        $menu->withCategory(new Category('category-1', 'menu-1', 'Food'));
+    }
+
+    public function testRejectsItemForCategoryOutsideMenuWhenAdding(): void
+    {
+        $menu = new Menu('menu-1', 'Cafe');
+
+        $this->expectException(DomainValidationException::class);
+        $menu->withItem(new MenuItem('item-1', 'other-category', 'Tea', new Money(100, 'IRR')));
+    }
+
+    public function testRejectsBlankUpdatedTitle(): void
+    {
+        $this->expectException(DomainValidationException::class);
+        (new Menu('menu-1', 'Cafe'))->withTitle('   ');
+    }
+
+    public function testRejectsRemovalOfUnknownCategory(): void
+    {
+        $this->expectException(DomainValidationException::class);
+        (new Menu('menu-1', 'Cafe'))->withoutCategory('missing');
+    }
+
 }
