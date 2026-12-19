@@ -95,6 +95,15 @@ describe("merchant panel workflows", () => {
     await waitFor(()=>expect(adapter.createMenuItem).toHaveBeenCalledWith({categoryId:"cat-1",title:"قهوه",priceToman:45000,description:null,available:false,mediaReference:null}));
   });
 
+  it("reactivates an inactive category through the adapter", async () => {
+    const inactiveMenu = {...baseMenu,categories:[{...baseMenu.categories[0],active:false}]};
+    const adapter=makeAdapter({getMenu:vi.fn().mockResolvedValue(inactiveMenu)});
+    render(<App adapter={adapter} />);
+    await screen.findByText("چای");
+    fireEvent.click(screen.getByRole("button",{name:"فعال‌کردن"}));
+    await waitFor(()=>expect(adapter.activateCategory).toHaveBeenCalledWith("cat-1"));
+  });
+
   it("supports category deactivation through the adapter", async () => {
     const adapter=makeAdapter(); render(<App adapter={adapter} />);
     await screen.findByText("چای");

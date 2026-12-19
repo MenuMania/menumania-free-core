@@ -39,3 +39,8 @@ Object.defineProperty(globalThis, "matchMedia", {
   writable: true,
   value: matchMediaStub
 });
+
+Object.defineProperty(HTMLCanvasElement.prototype, "getContext", {
+  configurable: true,
+  value: () => null
+});
