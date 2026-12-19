@@ -167,7 +167,7 @@ final class InMemoryMenuRepository implements MenuRepository
     public function menu(): Menu
     {
         if ($this->stored === null) {
-            throw new LogicException('No menu stored.');
+            throw new \\LogicException('No menu stored.');
         }
         return $this->stored;
     }
