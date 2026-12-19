@@ -23,7 +23,7 @@ function GuestImage({ item }: { item: GuestMenuItem }) {
   }, [attempt, retrying]);
 
   if (!item.imageUrl || failed) {
-    return <div className="guest-image-placeholder" role="img" aria-label="تصویر در دسترس نیست"><span aria-hidden="true">▧</span></div>;
+    return <div className="guest-image-placeholder" role="img" aria-label="تصویر در دسترس نیست"><svg viewBox="0 0 48 48" aria-hidden="true" focusable="false"><rect x="5" y="7" width="38" height="34" rx="6" fill="none" stroke="currentColor" strokeWidth="2"/><circle cx="17" cy="18" r="3" fill="currentColor"/><path d="M8 35 19 24l7 7 5-5 9 9" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/></svg></div>;
   }
 
   const handleError = async () => {
