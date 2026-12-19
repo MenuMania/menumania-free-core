@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - "feat/**"
+      - "ci/**"
   pull_request:
 
 permissions:
@@ -36,3 +37,35 @@ jobs:
         run: find src tests -name '*.php' -print0 | xargs -0 -n1 php -l
       - name: Run unit tests
         run: composer test
+
+  static-analysis:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.3"
+          coverage: none
+          tools: composer:v2
+      - name: Install dependencies
+        run: composer install --no-interaction --prefer-dist
+      - name: Run PHPStan
+        run: composer analyse
+
+  coverage:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up PHP with PCOV
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.3"
+          coverage: pcov
+          tools: composer:v2
+      - name: Install dependencies
+        run: composer install --no-interaction --prefer-dist
+      - name: Run tests and report coverage
+        run: composer test -- --coverage-text --coverage-clover=coverage.xml
