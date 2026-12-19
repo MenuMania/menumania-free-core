@@ -76,8 +76,20 @@ describe("merchant panel workflows", () => {
   it("supports category deactivation through the adapter", async () => {
     const adapter=makeAdapter(); render(<App adapter={adapter} />);
     await screen.findByText("چای");
-    fireEvent.click(screen.getByRole("button",{name:"غیرفعال‌کردن"}));
+    fireEvent.click(screen.getAllByRole("button",{name:"غیرفعال‌کردن"})[0]);
     await waitFor(()=>expect(adapter.deactivateCategory).toHaveBeenCalledWith("cat-1"));
+  });
+
+  it("edits an item and preserves its availability choice", async () => {
+    const adapter=makeAdapter(); render(<App adapter={adapter} />);
+    await screen.findByText("چای");
+    fireEvent.click(screen.getByRole("button",{name:"ویرایش"}));
+    fireEvent.change(screen.getByLabelText("نام آیتم"),{target:{value:"چای سبز"}});
+    fireEvent.change(screen.getByLabelText("قیمت (تومان)"),{target:{value:"30000"}});
+    fireEvent.click(screen.getByRole("button",{name:"ذخیره آیتم"}));
+    await waitFor(()=>expect(adapter.updateMenuItem).toHaveBeenCalledWith({
+      itemId:"item-1",title:"چای سبز",priceToman:30000,description:"گرم",available:true,mediaReference:null
+    }));
   });
 
   it("moves an item to another active category through the adapter", async () => {

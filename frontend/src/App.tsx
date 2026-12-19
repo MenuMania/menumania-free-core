@@ -47,8 +47,11 @@ export default function App({ adapter }: AppProps) {
       await operation();
       setNotice(successMessage);
       await reload();
-    } catch { setActionError("عملیات انجام نشد. اطلاعات را بررسی کنید یا دوباره تلاش کنید."); }
-    finally { setBusy(false); }
+      return true;
+    } catch {
+      setActionError("عملیات انجام نشد. اطلاعات را بررسی کنید یا دوباره تلاش کنید.");
+      return false;
+    } finally { setBusy(false); }
   };
 
   const openCategoryForm = (categoryId?: string, title = "") => {
@@ -63,11 +66,11 @@ export default function App({ adapter }: AppProps) {
     const title = categoryTitle.trim();
     if (!title) { setActionError("نام دسته‌بندی را وارد کنید."); return; }
     if (!adapter) return;
-    await perform(
+    const succeeded = await perform(
       () => editingCategoryId ? adapter.renameCategory(editingCategoryId, title) : adapter.createCategory(title),
       editingCategoryId ? "دسته‌بندی ویرایش شد." : "دسته‌بندی ایجاد شد."
     );
-    setCategoryFormOpen(false); setCategoryTitle(""); setEditingCategoryId(null);
+    if (succeeded) { setCategoryFormOpen(false); setCategoryTitle(""); setEditingCategoryId(null); }
   };
 
   const openItemForm = (categoryId: string, item?: MenuItemSnapshot) => {
@@ -94,13 +97,13 @@ export default function App({ adapter }: AppProps) {
       title, priceToman: price, description: itemDraft.description.trim() || null,
       available: itemDraft.available, mediaReference: itemDraft.mediaReference.trim() || null
     };
-    await perform(
+    const succeeded = await perform(
       () => editingItemId
         ? adapter.updateMenuItem({itemId:editingItemId,...input})
         : adapter.createMenuItem({categoryId:itemDraft.categoryId,...input}),
       editingItemId ? "آیتم ویرایش شد." : "آیتم ایجاد شد."
     );
-    setEditingItemId(null); setItemDraft(emptyItemDraft());
+    if (succeeded) { setEditingItemId(null); setItemDraft(emptyItemDraft()); }
   };
 
   const itemCount = menu?.categories.reduce((total, category) => total + category.items.length, 0) ?? 0;
