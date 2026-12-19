@@ -16,7 +16,7 @@
 - Application: use caseهای مدیریت منو و گردش‌کارهای کاربر کافه.
 - Merchant UI: رابط و صفحات مشترک پنل کاربر کافه و اجزای UI مربوط به مدیریت محتوا.
 - Guest UI: منوی عمومی مهمان، نمایش وضعیت/موجودی و یادداشت سفارش محلی در مرورگر.
-- Support/Ticketing: مدل تیکت، پیام‌ها، وضعیت، دسته‌بندی، policy عمومی، دادهٔ تشخیصی مجاز و قرارداد اتصال به سرویس پشتیبانی.
+- Support/Ticketing: مدل Ticket و TicketMessage، چرخهٔ وضعیت مصوب، دسته‌بندی، diagnostic allowlist و قرارداد persistence؛ UI، transport و provider به میزبان وابسته‌اند.
 - Shared contracts: قراردادهای موردنیاز برای persistence، identity/access، media، clock، ID و notification؛ فقط وقتی نیاز و مصرف‌کنندهٔ مشخص دارند.
 
 ### 2.2 Adapterهای محیطی
@@ -69,7 +69,7 @@
 - خروجی HTML در لایهٔ نمایش escape شود؛ CSRF، session security و authorization در لایهٔ مناسب اجرا شوند.
 - آپلود رسانه باید با allowlist نوع محتوا، محدودیت اندازه، بررسی محتوای واقعی و نام‌گذاری امن محافظت شود.
 - tenant isolation در Cloud در تمام query/file/object اجباری و با تست عدم نشت اثبات شود.
-- تیکتینگ فقط diagnosticهای مجاز را می‌پذیرد؛ secrets، token، OTP، password و دادهٔ حساس باید پیش از ذخیره/ارسال حذف یا redacted شوند.
+- تیکتینگ در Core فقط diagnosticهای محدود و ساختاریافتهٔ allowlist را می‌پذیرد؛ secrets، token، OTP، password، URL، IP و متن آزاد diagnostic در مدل پشتیبانی نمی‌شوند.
 - اگر support transport نصب نشده، قابلیت تیکتینگ باید غیرفعال/پنهان و تجربهٔ کاربر روشن باشد؛ نه اینکه عملیات شکست‌خورده یا بی‌عمل ارائه شود.
 
 ## 7. سازگاری و مصرف
@@ -91,6 +91,7 @@
 
 ## 9. وضعیت فعلی و محدودیت ادعا
 - مدل پایهٔ Menu/Category/MenuItem و قراردادهای اولیه وجود دارند.
+- دامنهٔ پایهٔ Ticket/TicketMessage، lifecycle وضعیت و TicketRepository contract در حال پیاده‌سازی/بازبینی مرحله‌ای هستند؛ هنوز adapter ذخیره‌سازی یا transport وجود ندارد.
 - UI کامل، application layer، تیکتینگ، adapter فایل‌محور، adapter Cloud و اتصال واقعی زیرساخت هنوز در این سند به‌عنوان کار تکمیل‌شده ادعا نمی‌شوند.
 - تست دستی، نصب روی سرور و استقرار زنده انجام‌شده تلقی نمی‌شوند.
 - هیچ هزینه، DNS، سرویس ابری یا انتشار واقعی با این نقشه مجاز نشده است.
