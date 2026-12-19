@@ -11,6 +11,7 @@ export interface MerchantPanelAdapter {
   getMenu(): Promise<MenuSnapshot>;
   createCategory(title: string): Promise<CategorySnapshot>;
   renameCategory(categoryId: string, title: string): Promise<CategorySnapshot>;
+  activateCategory(categoryId: string): Promise<CategorySnapshot>;
   deactivateCategory(categoryId: string): Promise<CategorySnapshot>;
   createMenuItem(input: {
     categoryId: string;
@@ -29,5 +30,6 @@ export interface MerchantPanelAdapter {
     mediaReference: string | null;
   }): Promise<MenuItemSnapshot>;
   moveMenuItem(itemId: string, destinationCategoryId: string): Promise<MenuItemSnapshot>;
+  activateMenuItem(itemId: string): Promise<MenuItemSnapshot>;
   deactivateMenuItem(itemId: string): Promise<MenuItemSnapshot>;
 }
