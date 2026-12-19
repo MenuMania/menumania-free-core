@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace MenuMania\\FreeCore\\Tests\\Domain;
+namespace MenuMania\FreeCore\Tests\Domain;
 
-use MenuMania\\FreeCore\\Domain\\Category;
-use MenuMania\\FreeCore\\Domain\\DomainValidationException;
-use MenuMania\\FreeCore\\Domain\\Menu;
-use MenuMania\\FreeCore\\Domain\\MenuItem;
-use MenuMania\\FreeCore\\Domain\\Money;
-use PHPUnit\\Framework\\TestCase;
+use MenuMania\FreeCore\Domain\Category;
+use MenuMania\FreeCore\Domain\DomainValidationException;
+use MenuMania\FreeCore\Domain\Menu;
+use MenuMania\FreeCore\Domain\MenuItem;
+use MenuMania\FreeCore\Domain\Money;
+use PHPUnit\Framework\TestCase;
 
 final class MenuInvariantTest extends TestCase
 {
