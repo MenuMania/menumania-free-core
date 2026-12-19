@@ -111,6 +111,17 @@ final class TicketTest extends TestCase
         $this->ticket()->appendMessage($this->message('message-1', 'ticket-2'));
     }
 
+    public function testClosedTicketCannotReceiveNewMessages(): void
+    {
+        $closed = $this->ticket()
+            ->transitionTo(TicketStatus::WAITING_FOR_SUPPORT)
+            ->transitionTo(TicketStatus::RESOLVED)
+            ->transitionTo(TicketStatus::CLOSED);
+
+        $this->expectException(DomainValidationException::class);
+        $closed->appendMessage($this->message());
+    }
+
     public function testRejectsDuplicateMessageIds(): void
     {
         $ticket = $this->ticket()->appendMessage($this->message());
