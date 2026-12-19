@@ -95,4 +95,6 @@ jobs:
       - name: Install dependencies
         run: composer install --no-interaction --prefer-dist
       - name: Run tests and report coverage
-        run: composer test -- --coverage-text --coverage-clover=coverage.xml
+        run: |
+          composer test -- --coverage-text --coverage-clover=coverage.xml
+          php scripts/check-coverage.php coverage.xml
