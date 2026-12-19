@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace MenuMania\\FreeCore\\Application\\ReadModel;
+namespace MenuMania\FreeCore\Application\ReadModel;
 
 /** Immutable active category and its active items for the merchant panel. */
 final class CategoryView
