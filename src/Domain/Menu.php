@@ -2,15 +2,13 @@
 
 declare(strict_types=1);
 
-namespace MenuMania\FreeCore\Domain;
+namespace MenuMania\\FreeCore\\Domain;
 
 final class Menu
 {
     private string $id;
     private string $title;
-    private string $locale;
-    private string $direction;
-    private bool $published;
+    private bool $active;
 
     /** @var Category[] */
     private array $categories;
@@ -25,23 +23,14 @@ final class Menu
     public function __construct(
         string $id,
         string $title,
-        string $locale = 'fa-IR',
-        string $direction = 'rtl',
-        bool $published = false,
+        bool $active = true,
         array $categories = [],
         array $items = []
     ) {
         $id = trim($id);
         $title = trim($title);
-        $locale = trim($locale);
-        $direction = strtolower(trim($direction));
-
-        if ($id === '' || $title === '' || $locale === '') {
-            throw new DomainValidationException('Menu id, title and locale are required.');
-        }
-
-        if (!in_array($direction, ['ltr', 'rtl'], true)) {
-            throw new DomainValidationException('Menu direction must be ltr or rtl.');
+        if ($id === '' || $title === '') {
+            throw new DomainValidationException('Menu id and title are required.');
         }
 
         $categoryIds = [];
@@ -74,22 +63,16 @@ final class Menu
 
         $this->id = $id;
         $this->title = $title;
-        $this->locale = $locale;
-        $this->direction = $direction;
-        $this->published = $published;
+        $this->active = $active;
         $this->categories = array_values($categories);
         $this->items = array_values($items);
     }
 
     public function id(): string { return $this->id; }
     public function title(): string { return $this->title; }
-    public function locale(): string { return $this->locale; }
-    public function direction(): string { return $this->direction; }
-    public function isPublished(): bool { return $this->published; }
-
+    public function isActive(): bool { return $this->active; }
     /** @return Category[] */
     public function categories(): array { return $this->categories; }
-
     /** @return MenuItem[] */
     public function items(): array { return $this->items; }
 
@@ -99,13 +82,12 @@ final class Menu
         if ($title === '') {
             throw new DomainValidationException('Menu title is required.');
         }
-
-        return new self($this->id, $title, $this->locale, $this->direction, $this->published, $this->categories, $this->items);
+        return new self($this->id, $title, $this->active, $this->categories, $this->items);
     }
 
-    public function withPublicationStatus(bool $published): self
+    public function withActiveStatus(bool $active): self
     {
-        return new self($this->id, $this->title, $this->locale, $this->direction, $published, $this->categories, $this->items);
+        return new self($this->id, $this->title, $active, $this->categories, $this->items);
     }
 
     public function withCategory(Category $category): self
@@ -113,96 +95,72 @@ final class Menu
         if ($category->menuId() !== $this->id) {
             throw new DomainValidationException('Category must belong to this menu.');
         }
-
         foreach ($this->categories as $existing) {
             if ($existing->id() === $category->id()) {
                 throw new DomainValidationException('Category id already exists in this menu.');
             }
         }
+        return new self($this->id, $this->title, $this->active, array_merge($this->categories, [$category]), $this->items);
+    }
 
-        return new self(
-            $this->id,
-            $this->title,
-            $this->locale,
-            $this->direction,
-            $this->published,
-            array_merge($this->categories, [$category]),
-            $this->items
-        );
+    public function replaceCategory(Category $category): self
+    {
+        if ($category->menuId() !== $this->id) {
+            throw new DomainValidationException('Category must belong to this menu.');
+        }
+        $categories = [];
+        $found = false;
+        foreach ($this->categories as $existing) {
+            if ($existing->id() === $category->id()) {
+                $categories[] = $category;
+                $found = true;
+            } else {
+                $categories[] = $existing;
+            }
+        }
+        if (!$found) {
+            throw new DomainValidationException('Category does not exist.');
+        }
+        return new self($this->id, $this->title, $this->active, $categories, $this->items);
     }
 
     public function withItem(MenuItem $item): self
     {
-        $categoryExists = false;
-        foreach ($this->categories as $category) {
-            if ($category->id() === $item->categoryId()) {
-                $categoryExists = true;
-                break;
-            }
-        }
-
-        if (!$categoryExists) {
-            throw new DomainValidationException('Menu item category must belong to this menu.');
-        }
-
+        $this->assertCategoryExists($item->categoryId());
         foreach ($this->items as $existing) {
             if ($existing->id() === $item->id()) {
                 throw new DomainValidationException('Menu item id already exists in this menu.');
             }
         }
-
-        return new self(
-            $this->id,
-            $this->title,
-            $this->locale,
-            $this->direction,
-            $this->published,
-            $this->categories,
-            array_merge($this->items, [$item])
-        );
+        return new self($this->id, $this->title, $this->active, $this->categories, array_merge($this->items, [$item]));
     }
 
-    public function withoutItem(string $itemId): self
+    public function replaceItem(MenuItem $item): self
     {
-        $itemId = trim($itemId);
-        if ($itemId === '') {
-            throw new DomainValidationException('Menu item id is required.');
-        }
-
-        $items = array_values(array_filter(
-            $this->items,
-            static fn (MenuItem $item): bool => $item->id() !== $itemId
-        ));
-
-        if (count($items) === count($this->items)) {
-            throw new DomainValidationException('Menu item does not exist.');
-        }
-
-        return new self($this->id, $this->title, $this->locale, $this->direction, $this->published, $this->categories, $items);
-    }
-
-    public function withoutCategory(string $categoryId): self
-    {
-        $categoryId = trim($categoryId);
-        if ($categoryId === '') {
-            throw new DomainValidationException('Category id is required.');
-        }
-
-        foreach ($this->items as $item) {
-            if ($item->categoryId() === $categoryId) {
-                throw new DomainValidationException('Category cannot be removed while it contains menu items.');
+        $this->assertCategoryExists($item->categoryId());
+        $items = [];
+        $found = false;
+        foreach ($this->items as $existing) {
+            if ($existing->id() === $item->id()) {
+                $items[] = $item;
+                $found = true;
+            } else {
+                $items[] = $existing;
             }
         }
-
-        $categories = array_values(array_filter(
-            $this->categories,
-            static fn (Category $category): bool => $category->id() !== $categoryId
-        ));
-
-        if (count($categories) === count($this->categories)) {
-            throw new DomainValidationException('Category does not exist.');
+        if (!$found) {
+            throw new DomainValidationException('Menu item does not exist.');
         }
+        return new self($this->id, $this->title, $this->active, $this->categories, $items);
+    }
 
-        return new self($this->id, $this->title, $this->locale, $this->direction, $this->published, $categories, $this->items);
+    private function assertCategoryExists(string $categoryId): void
+    {
+        foreach ($this->categories as $category) {
+            if ($category->id() === $categoryId) {
+                return;
+            }
+        }
+        throw new DomainValidationException('Menu item category must belong to this menu.');
     }
 }
