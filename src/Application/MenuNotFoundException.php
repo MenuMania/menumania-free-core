@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace MenuMania\\FreeCore\\Application;
+namespace MenuMania\FreeCore\Application;
 
 use RuntimeException;
 
