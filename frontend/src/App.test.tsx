@@ -1,8 +1,10 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
 import type { MerchantPanelAdapter } from "./merchant-panel/adapter";
 import type { MenuSnapshot } from "./merchant-panel/types";
+
+afterEach(cleanup);
 
 const baseMenu: MenuSnapshot = {
   id:"menu-1", title:"منوی کافه", active:true,
