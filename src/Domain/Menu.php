@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace MenuMania\FreeCore\Domain;
+namespace MenuMania\\FreeCore\\Domain;
 
 final class Menu
 {
@@ -124,6 +124,9 @@ final class Menu
         return new self($this->id, $this->title, $this->active, $categories, $this->items);
     }
 
+    /**
+     * Appends a newly-created item after the current last item in its category.
+     */
     public function withItem(MenuItem $item): self
     {
         $this->assertCategoryExists($item->categoryId());
@@ -132,6 +135,8 @@ final class Menu
                 throw new DomainValidationException('Menu item id already exists in this menu.');
             }
         }
+
+        $item = $item->withSortOrder($this->nextItemSortOrder($item->categoryId()));
         return new self($this->id, $this->title, $this->active, $this->categories, array_merge($this->items, [$item]));
     }
 
@@ -142,6 +147,9 @@ final class Menu
         $found = false;
         foreach ($this->items as $existing) {
             if ($existing->id() === $item->id()) {
+                if ($existing->categoryId() !== $item->categoryId()) {
+                    $item = $item->withSortOrder($this->nextItemSortOrder($item->categoryId()));
+                }
                 $items[] = $item;
                 $found = true;
             } else {
@@ -152,6 +160,89 @@ final class Menu
             throw new DomainValidationException('Menu item does not exist.');
         }
         return new self($this->id, $this->title, $this->active, $this->categories, $items);
+    }
+
+    /**
+     * Replaces the complete category order and normalizes sortOrder to 0..n-1.
+     *
+     * @param string[] $orderedCategoryIds Every category ID exactly once.
+     */
+    public function reorderCategories(array $orderedCategoryIds): self
+    {
+        $byId = [];
+        foreach ($this->categories as $category) {
+            $byId[$category->id()] = $category;
+        }
+        $this->assertExactOrderSet($orderedCategoryIds, array_keys($byId), 'category');
+
+        $categories = [];
+        foreach ($orderedCategoryIds as $index => $categoryId) {
+            $categories[] = $byId[$categoryId]->withSortOrder($index);
+        }
+
+        return new self($this->id, $this->title, $this->active, $categories, $this->items);
+    }
+
+    /**
+     * Replaces the complete order of items in one category and normalizes sortOrder.
+     *
+     * @param string[] $orderedItemIds Every item in the category exactly once.
+     */
+    public function reorderItemsInCategory(string $categoryId, array $orderedItemIds): self
+    {
+        $this->assertCategoryExists($categoryId);
+        $byId = [];
+        $outsideItems = [];
+        foreach ($this->items as $item) {
+            if ($item->categoryId() === $categoryId) {
+                $byId[$item->id()] = $item;
+            } else {
+                $outsideItems[] = $item;
+            }
+        }
+        $this->assertExactOrderSet($orderedItemIds, array_keys($byId), 'menu item');
+
+        $orderedItems = [];
+        foreach ($orderedItemIds as $index => $itemId) {
+            $orderedItems[] = $byId[$itemId]->withSortOrder($index);
+        }
+
+        return new self(
+            $this->id,
+            $this->title,
+            $this->active,
+            $this->categories,
+            array_merge($outsideItems, $orderedItems)
+        );
+    }
+
+    private function nextItemSortOrder(string $categoryId): int
+    {
+        $max = -1;
+        foreach ($this->items as $item) {
+            if ($item->categoryId() === $categoryId) {
+                $max = max($max, $item->sortOrder());
+            }
+        }
+        return $max + 1;
+    }
+
+    /**
+     * @param string[] $provided
+     * @param string[] $expected
+     */
+    private function assertExactOrderSet(array $provided, array $expected, string $kind): void
+    {
+        if (count($provided) !== count(array_unique($provided))) {
+            throw new DomainValidationException('The ' . $kind . ' order cannot contain duplicate ids.');
+        }
+        $providedSet = $provided;
+        $expectedSet = $expected;
+        sort($providedSet);
+        sort($expectedSet);
+        if ($providedSet !== $expectedSet) {
+            throw new DomainValidationException('The ' . $kind . ' order must contain every existing id exactly once.');
+        }
     }
 
     private function assertCategoryExists(string $categoryId): void
