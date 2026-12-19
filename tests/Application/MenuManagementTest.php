@@ -120,6 +120,38 @@ final class MenuManagementTest extends TestCase
         self::assertFalse($saved->items()[0]->isActive());
     }
 
+    public function testCategoryCanBeReactivated(): void
+    {
+        [$service, $repository] = $this->service($this->baseMenu());
+        $service->deactivateCategory('menu-1', 'category-1');
+
+        $activated = $service->activateCategory('menu-1', 'category-1');
+
+        self::assertTrue($activated->isActive());
+        self::assertTrue($repository->menu()->categories()[0]->isActive());
+    }
+
+    public function testMenuItemCanBeReactivatedWhenItsCategoryIsActive(): void
+    {
+        [$service, $repository] = $this->service($this->baseMenu());
+        $service->deactivateMenuItem('menu-1', 'item-1');
+
+        $activated = $service->activateMenuItem('menu-1', 'item-1');
+
+        self::assertTrue($activated->isActive());
+        self::assertTrue($repository->menu()->items()[0]->isActive());
+    }
+
+    public function testMenuItemCannotBeReactivatedUnderInactiveCategory(): void
+    {
+        [$service] = $this->service($this->baseMenu());
+        $service->deactivateMenuItem('menu-1', 'item-1');
+        $service->deactivateCategory('menu-1', 'category-1');
+
+        $this->expectException(DomainValidationException::class);
+        $service->activateMenuItem('menu-1', 'item-1');
+    }
+
     public function testCategoryDeactivationDoesNotChangeItemStatus(): void
     {
         [$service, $repository] = $this->service($this->baseMenu());

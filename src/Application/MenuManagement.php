@@ -61,6 +61,15 @@ final class MenuManagement
         return $category;
     }
 
+    public function activateCategory(string $menuId, string $categoryId): Category
+    {
+        $menu = $this->loadMenu($menuId);
+        $category = $this->findCategoryIncludingInactive($menu, $categoryId)->withActiveStatus(true);
+        $this->menus->save($menu->replaceCategory($category));
+
+        return $category;
+    }
+
     public function addMenuItem(
         string $menuId,
         string $categoryId,
@@ -140,6 +149,17 @@ final class MenuManagement
         return $item;
     }
 
+    public function activateMenuItem(string $menuId, string $itemId): MenuItem
+    {
+        $menu = $this->loadMenu($menuId);
+        $item = $this->findMenuItemIncludingInactive($menu, $itemId);
+        $this->findCategory($menu, $item->categoryId());
+        $activated = $item->withActiveStatus(true);
+        $this->menus->save($menu->replaceItem($activated));
+
+        return $activated;
+    }
+
     private function loadMenu(string $menuId): Menu
     {
         $menu = $this->menus->findById($menuId);
@@ -152,11 +172,18 @@ final class MenuManagement
 
     private function findCategory(Menu $menu, string $categoryId): Category
     {
+        $category = $this->findCategoryIncludingInactive($menu, $categoryId);
+        if (!$category->isActive()) {
+            throw new DomainValidationException('Inactive categories are not available in merchant workflows.');
+        }
+
+        return $category;
+    }
+
+    private function findCategoryIncludingInactive(Menu $menu, string $categoryId): Category
+    {
         foreach ($menu->categories() as $category) {
             if ($category->id() === $categoryId) {
-                if (!$category->isActive()) {
-                    throw new DomainValidationException('Inactive categories are not available in merchant workflows.');
-                }
                 return $category;
             }
         }
@@ -172,6 +199,17 @@ final class MenuManagement
                     throw new DomainValidationException('Inactive menu items are not available in merchant workflows.');
                 }
                 $this->findCategory($menu, $item->categoryId());
+                return $item;
+            }
+        }
+
+        throw new DomainValidationException('Menu item does not exist.');
+    }
+
+    private function findMenuItemIncludingInactive(Menu $menu, string $itemId): MenuItem
+    {
+        foreach ($menu->items() as $item) {
+            if ($item->id() === $itemId) {
                 return $item;
             }
         }
