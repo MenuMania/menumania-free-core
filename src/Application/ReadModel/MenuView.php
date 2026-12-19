@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace MenuMania\\FreeCore\\Application\\ReadModel;
+namespace MenuMania\FreeCore\Application\ReadModel;
 
 /** Immutable merchant-facing projection of a menu aggregate. */
 final class MenuView
