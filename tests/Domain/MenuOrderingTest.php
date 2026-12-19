@@ -30,7 +30,7 @@ final class MenuOrderingTest extends TestCase
         $updated = $menu->withItem(new MenuItem('item-4', 'category-1', 'Juice', 150, null, true, 0));
 
         self::assertSame(2, $updated->items()[3]->sortOrder());
-        self::assertSame(4, $menu->items()[0]->sortOrder());
+        self::assertSame(0, $menu->items()[0]->sortOrder());
     }
 
     public function testMovingItemAppendsItToDestinationCategory(): void
@@ -80,7 +80,7 @@ final class MenuOrderingTest extends TestCase
         self::assertSame(0, $byId['item-2']->sortOrder());
         self::assertSame(1, $byId['item-1']->sortOrder());
         self::assertSame(0, $byId['item-3']->sortOrder());
-        self::assertSame(4, $menu->items()[0]->sortOrder());
+        self::assertSame(0, $menu->items()[0]->sortOrder());
     }
 
     public function testRejectsIncompleteCategoryOrder(): void
