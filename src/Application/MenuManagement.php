@@ -154,6 +154,9 @@ final class MenuManagement
     {
         foreach ($menu->categories() as $category) {
             if ($category->id() === $categoryId) {
+                if (!$category->isActive()) {
+                    throw new DomainValidationException('Inactive categories are not available in merchant workflows.');
+                }
                 return $category;
             }
         }
@@ -165,6 +168,10 @@ final class MenuManagement
     {
         foreach ($menu->items() as $item) {
             if ($item->id() === $itemId) {
+                if (!$item->isActive()) {
+                    throw new DomainValidationException('Inactive menu items are not available in merchant workflows.');
+                }
+                $this->findCategory($menu, $item->categoryId());
                 return $item;
             }
         }
