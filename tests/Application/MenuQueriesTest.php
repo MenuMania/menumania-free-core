@@ -16,14 +16,22 @@ final class MenuQueriesTest extends TestCase
 {
     public function testReturnsActiveCategoriesAndItemsInSortOrderAndKeepsUnavailableItems(): void
     {
-        $menu = (new Menu('menu-1', 'Cafe', false))
-            ->withCategory(new Category('category-z', 'menu-1', 'Later', 9))
-            ->withCategory(new Category('category-a', 'menu-1', 'First', 1))
-            ->withCategory(new Category('category-hidden', 'menu-1', 'Hidden', 0, false))
-            ->withItem(new MenuItem('item-z', 'category-a', 'Later item', 200, null, true, 8))
-            ->withItem(new MenuItem('item-a', 'category-a', 'Unavailable item', 100, 'Note', false, 1, 'media-a'))
-            ->withItem(new MenuItem('item-hidden', 'category-a', 'Inactive item', 300, null, true, 0, null, false))
-            ->withItem(new MenuItem('item-in-hidden-category', 'category-hidden', 'Hidden category item', 400));
+        $menu = new Menu(
+            'menu-1',
+            'Cafe',
+            false,
+            [
+                new Category('category-z', 'menu-1', 'Later', 9),
+                new Category('category-a', 'menu-1', 'First', 1),
+                new Category('category-hidden', 'menu-1', 'Hidden', 0, false),
+            ],
+            [
+                new MenuItem('item-z', 'category-a', 'Later item', 200, null, true, 8),
+                new MenuItem('item-a', 'category-a', 'Unavailable item', 100, 'Note', false, 1, 'media-a'),
+                new MenuItem('item-hidden', 'category-a', 'Inactive item', 300, null, true, 0, null, false),
+                new MenuItem('item-in-hidden-category', 'category-hidden', 'Hidden category item', 400),
+            ]
+        );
 
         $repository = new QueryInMemoryMenuRepository($menu);
         $view = (new MenuQueries($repository))->getMenu('menu-1');
@@ -55,9 +63,13 @@ final class MenuQueriesTest extends TestCase
 
     public function testQueryDoesNotMutateStoredAggregate(): void
     {
-        $menu = (new Menu('menu-1', 'Cafe'))
-            ->withCategory(new Category('category-1', 'menu-1', 'Drinks', 5))
-            ->withItem(new MenuItem('item-1', 'category-1', 'Tea', 100, null, true, 7));
+        $menu = new Menu(
+            'menu-1',
+            'Cafe',
+            true,
+            [new Category('category-1', 'menu-1', 'Drinks', 5)],
+            [new MenuItem('item-1', 'category-1', 'Tea', 100, null, true, 7)]
+        );
         $repository = new QueryInMemoryMenuRepository($menu);
 
         (new MenuQueries($repository))->getMenu('menu-1');
