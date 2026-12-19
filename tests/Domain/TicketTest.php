@@ -2,15 +2,15 @@
 
 declare(strict_types=1);
 
-namespace MenuMania\\FreeCore\\Tests\\Domain;
+namespace MenuMania\FreeCore\Tests\Domain;
 
 use DateTimeImmutable;
-use MenuMania\\FreeCore\\Domain\\DomainValidationException;
-use MenuMania\\FreeCore\\Domain\\Ticket;
-use MenuMania\\FreeCore\\Domain\\TicketDiagnosticContext;
-use MenuMania\\FreeCore\\Domain\\TicketMessage;
-use MenuMania\\FreeCore\\Domain\\TicketStatus;
-use PHPUnit\\Framework\\TestCase;
+use MenuMania\FreeCore\Domain\DomainValidationException;
+use MenuMania\FreeCore\Domain\Ticket;
+use MenuMania\FreeCore\Domain\TicketDiagnosticContext;
+use MenuMania\FreeCore\Domain\TicketMessage;
+use MenuMania\FreeCore\Domain\TicketStatus;
+use PHPUnit\Framework\TestCase;
 
 final class TicketTest extends TestCase
 {
