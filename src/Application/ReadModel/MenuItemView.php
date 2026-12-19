@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace MenuMania\\FreeCore\\Application\\ReadModel;
+namespace MenuMania\FreeCore\Application\ReadModel;
 
 /** Immutable, transport-neutral menu item data for the merchant panel. */
 final class MenuItemView
