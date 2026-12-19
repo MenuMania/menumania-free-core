@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace MenuMania\\FreeCore\\Contract;
+namespace MenuMania\FreeCore\Contract;
 
-use MenuMania\\FreeCore\\Domain\\Ticket;
+use MenuMania\FreeCore\Domain\Ticket;
 
 /**
  * Persistence boundary for a complete Ticket aggregate and its append-only history.
