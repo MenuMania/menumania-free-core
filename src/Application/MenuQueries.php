@@ -33,21 +33,21 @@ final class MenuQueries
         }
 
         $categories = $menu->categories();
-        usort($categories, [$this, 'compareCategories']);
+        usort($categories, static function (Category $left, Category $right): int {
+            return $left->sortOrder() <=> $right->sortOrder();
+        });
 
         $categoryViews = [];
         foreach ($categories as $category) {
-            if (!$category->isActive()) {
-                continue;
-            }
-
             $items = [];
             foreach ($menu->items() as $item) {
-                if ($item->categoryId() === $category->id() && $item->isActive()) {
+                if ($item->categoryId() === $category->id()) {
                     $items[] = $item;
                 }
             }
-            usort($items, [$this, 'compareItems']);
+            usort($items, static function (MenuItem $left, MenuItem $right): int {
+                return $left->sortOrder() <=> $right->sortOrder();
+            });
 
             $itemViews = [];
             foreach ($items as $item) {
@@ -57,6 +57,7 @@ final class MenuQueries
                     $item->description(),
                     $item->priceToman(),
                     $item->isAvailable(),
+                    $item->isActive(),
                     $item->sortOrder(),
                     $item->mediaReference()
                 );
@@ -66,6 +67,7 @@ final class MenuQueries
                 $category->id(),
                 $category->title(),
                 $category->sortOrder(),
+                $category->isActive(),
                 $itemViews
             );
         }
@@ -76,17 +78,5 @@ final class MenuQueries
             $menu->isActive(),
             $categoryViews
         );
-    }
-
-    private function compareCategories(Category $left, Category $right): int
-    {
-        $order = $left->sortOrder() <=> $right->sortOrder();
-        return $order !== 0 ? $order : strcmp($left->id(), $right->id());
-    }
-
-    private function compareItems(MenuItem $left, MenuItem $right): int
-    {
-        $order = $left->sortOrder() <=> $right->sortOrder();
-        return $order !== 0 ? $order : strcmp($left->id(), $right->id());
     }
 }
