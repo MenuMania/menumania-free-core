@@ -93,6 +93,21 @@ final class Menu
     /** @return MenuItem[] */
     public function items(): array { return $this->items; }
 
+    public function withTitle(string $title): self
+    {
+        $title = trim($title);
+        if ($title === '') {
+            throw new DomainValidationException('Menu title is required.');
+        }
+
+        return new self($this->id, $title, $this->locale, $this->direction, $this->published, $this->categories, $this->items);
+    }
+
+    public function withPublicationStatus(bool $published): self
+    {
+        return new self($this->id, $this->title, $this->locale, $this->direction, $published, $this->categories, $this->items);
+    }
+
     public function withCategory(Category $category): self
     {
         if ($category->menuId() !== $this->id) {
@@ -145,5 +160,49 @@ final class Menu
             $this->categories,
             array_merge($this->items, [$item])
         );
+    }
+
+    public function withoutItem(string $itemId): self
+    {
+        $itemId = trim($itemId);
+        if ($itemId === '') {
+            throw new DomainValidationException('Menu item id is required.');
+        }
+
+        $items = array_values(array_filter(
+            $this->items,
+            static fn (MenuItem $item): bool => $item->id() !== $itemId
+        ));
+
+        if (count($items) === count($this->items)) {
+            throw new DomainValidationException('Menu item does not exist.');
+        }
+
+        return new self($this->id, $this->title, $this->locale, $this->direction, $this->published, $this->categories, $items);
+    }
+
+    public function withoutCategory(string $categoryId): self
+    {
+        $categoryId = trim($categoryId);
+        if ($categoryId === '') {
+            throw new DomainValidationException('Category id is required.');
+        }
+
+        foreach ($this->items as $item) {
+            if ($item->categoryId() === $categoryId) {
+                throw new DomainValidationException('Category cannot be removed while it contains menu items.');
+            }
+        }
+
+        $categories = array_values(array_filter(
+            $this->categories,
+            static fn (Category $category): bool => $category->id() !== $categoryId
+        ));
+
+        if (count($categories) === count($this->categories)) {
+            throw new DomainValidationException('Category does not exist.');
+        }
+
+        return new self($this->id, $this->title, $this->locale, $this->direction, $this->published, $categories, $this->items);
     }
 }
