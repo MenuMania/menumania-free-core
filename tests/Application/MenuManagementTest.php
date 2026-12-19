@@ -2,17 +2,17 @@
 
 declare(strict_types=1);
 
-namespace MenuMania\\FreeCore\\Tests\\Application;
+namespace MenuMania\FreeCore\Tests\Application;
 
-use MenuMania\\FreeCore\\Application\\MenuManagement;
-use MenuMania\\FreeCore\\Application\\MenuNotFoundException;
-use MenuMania\\FreeCore\\Contract\\IdGenerator;
-use MenuMania\\FreeCore\\Contract\\MenuRepository;
-use MenuMania\\FreeCore\\Domain\\Category;
-use MenuMania\\FreeCore\\Domain\\DomainValidationException;
-use MenuMania\\FreeCore\\Domain\\Menu;
-use MenuMania\\FreeCore\\Domain\\MenuItem;
-use PHPUnit\\Framework\\TestCase;
+use MenuMania\FreeCore\Application\MenuManagement;
+use MenuMania\FreeCore\Application\MenuNotFoundException;
+use MenuMania\FreeCore\Contract\IdGenerator;
+use MenuMania\FreeCore\Contract\MenuRepository;
+use MenuMania\FreeCore\Domain\Category;
+use MenuMania\FreeCore\Domain\DomainValidationException;
+use MenuMania\FreeCore\Domain\Menu;
+use MenuMania\FreeCore\Domain\MenuItem;
+use PHPUnit\Framework\TestCase;
 
 final class MenuManagementTest extends TestCase
 {
