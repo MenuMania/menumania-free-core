@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace MenuMania\\FreeCore\\Domain;
+namespace MenuMania\FreeCore\Domain;
 
 /**
  * Small, allowlisted diagnostic metadata. Free-form text and identifiers are
@@ -35,7 +35,7 @@ final class TicketDiagnosticContext
             if ($key === 'error_code' && preg_match('/^[A-Z][A-Z0-9_]{0,63}$/D', $value) !== 1) {
                 throw new DomainValidationException('Diagnostic error code is invalid.');
             }
-            if ($key === 'app_version' && preg_match('/^[0-9]+\\.[0-9]+\\.[0-9]+(?:[-+][A-Za-z0-9.-]+)?$/D', $value) !== 1) {
+            if ($key === 'app_version' && preg_match('/^[0-9]+\.[0-9]+\.[0-9]+(?:[-+][A-Za-z0-9.-]+)?$/D', $value) !== 1) {
                 throw new DomainValidationException('Diagnostic app version is invalid.');
             }
             if ($key === 'screen' && !in_array($value, ['guest_menu', 'merchant_panel', 'ticket'], true)) {
