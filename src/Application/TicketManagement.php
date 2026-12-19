@@ -10,6 +10,7 @@ use MenuMania\FreeCore\Contract\TicketRepository;
 use MenuMania\FreeCore\Domain\Ticket;
 use MenuMania\FreeCore\Domain\TicketDiagnosticContext;
 use MenuMania\FreeCore\Domain\TicketMessage;
+use MenuMania\FreeCore\Domain\TicketStatus;
 
 /**
  * Framework-independent ticket workflows.
@@ -50,7 +51,7 @@ final class TicketManagement
             $category,
             $requesterReference,
             $createdAt,
-            'open',
+            TicketStatus::OPEN,
             [$message]
         );
 
