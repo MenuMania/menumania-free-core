@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace MenuMania\\FreeCore\\Contract;
+namespace MenuMania\FreeCore\Contract;
 
-use MenuMania\\FreeCore\\Domain\\Menu;
+use MenuMania\FreeCore\Domain\Menu;
 
 /**
  * Persistence boundary for a complete Menu aggregate.
