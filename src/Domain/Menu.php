@@ -12,12 +12,24 @@ final class Menu
     private string $direction;
     private bool $published;
 
+    /** @var Category[] */
+    private array $categories;
+
+    /** @var MenuItem[] */
+    private array $items;
+
+    /**
+     * @param Category[] $categories
+     * @param MenuItem[] $items
+     */
     public function __construct(
         string $id,
         string $title,
         string $locale = 'fa-IR',
         string $direction = 'rtl',
-        bool $published = false
+        bool $published = false,
+        array $categories = [],
+        array $items = []
     ) {
         $id = trim($id);
         $title = trim($title);
@@ -32,11 +44,41 @@ final class Menu
             throw new DomainValidationException('Menu direction must be ltr or rtl.');
         }
 
+        $categoryIds = [];
+        foreach ($categories as $category) {
+            if (!$category instanceof Category) {
+                throw new DomainValidationException('Menu categories must contain Category instances.');
+            }
+            if ($category->menuId() !== $id) {
+                throw new DomainValidationException('Every category must belong to this menu.');
+            }
+            if (isset($categoryIds[$category->id()])) {
+                throw new DomainValidationException('Category ids must be unique within a menu.');
+            }
+            $categoryIds[$category->id()] = true;
+        }
+
+        $itemIds = [];
+        foreach ($items as $item) {
+            if (!$item instanceof MenuItem) {
+                throw new DomainValidationException('Menu items must contain MenuItem instances.');
+            }
+            if (!isset($categoryIds[$item->categoryId()])) {
+                throw new DomainValidationException('Every menu item must reference a category in this menu.');
+            }
+            if (isset($itemIds[$item->id()])) {
+                throw new DomainValidationException('Menu item ids must be unique within a menu.');
+            }
+            $itemIds[$item->id()] = true;
+        }
+
         $this->id = $id;
         $this->title = $title;
         $this->locale = $locale;
         $this->direction = $direction;
         $this->published = $published;
+        $this->categories = array_values($categories);
+        $this->items = array_values($items);
     }
 
     public function id(): string { return $this->id; }
@@ -44,4 +86,64 @@ final class Menu
     public function locale(): string { return $this->locale; }
     public function direction(): string { return $this->direction; }
     public function isPublished(): bool { return $this->published; }
+
+    /** @return Category[] */
+    public function categories(): array { return $this->categories; }
+
+    /** @return MenuItem[] */
+    public function items(): array { return $this->items; }
+
+    public function withCategory(Category $category): self
+    {
+        if ($category->menuId() !== $this->id) {
+            throw new DomainValidationException('Category must belong to this menu.');
+        }
+
+        foreach ($this->categories as $existing) {
+            if ($existing->id() === $category->id()) {
+                throw new DomainValidationException('Category id already exists in this menu.');
+            }
+        }
+
+        return new self(
+            $this->id,
+            $this->title,
+            $this->locale,
+            $this->direction,
+            $this->published,
+            array_merge($this->categories, [$category]),
+            $this->items
+        );
+    }
+
+    public function withItem(MenuItem $item): self
+    {
+        $categoryExists = false;
+        foreach ($this->categories as $category) {
+            if ($category->id() === $item->categoryId()) {
+                $categoryExists = true;
+                break;
+            }
+        }
+
+        if (!$categoryExists) {
+            throw new DomainValidationException('Menu item category must belong to this menu.');
+        }
+
+        foreach ($this->items as $existing) {
+            if ($existing->id() === $item->id()) {
+                throw new DomainValidationException('Menu item id already exists in this menu.');
+            }
+        }
+
+        return new self(
+            $this->id,
+            $this->title,
+            $this->locale,
+            $this->direction,
+            $this->published,
+            $this->categories,
+            array_merge($this->items, [$item])
+        );
+    }
 }
