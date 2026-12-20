@@ -28,7 +28,7 @@ $repository = new \MenuMania\FreeCore\Infrastructure\Filesystem\FileMenuReposito
 
 هر Menu در فایل مستقل با ساختار زیر ذخیره می‌شود:
 
-\`\`\`json
+```json
 {
   "schema_version": 2,
   "revision": 7,
@@ -40,7 +40,7 @@ $repository = new \MenuMania\FreeCore\Infrastructure\Filesystem\FileMenuReposito
     "items": []
   }
 }
-\`\`\`
+```
 
 schema فعلی نسخهٔ ۲ است و فیلد revision یک عدد صحیح مثبت است. فایل‌های schema نسخهٔ ۱ که پیش از اضافه‌شدن revision ساخته شده‌اند، برای سازگاری با revision اولیهٔ ۱ خوانده می‌شوند؛ اولین نوشتن موفق آن‌ها را به schema نسخهٔ ۲ ارتقا می‌دهد. نسخه‌های ناشناخته، فیلد ناقص/اضافی، JSON خراب، شناسهٔ ناهماهنگ یا invariant نامعتبر دامنه رد می‌شوند.
 
