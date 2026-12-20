@@ -188,3 +188,13 @@ Updater عمومی به DB یا filesystem خاص وابسته نمی‌شود. 
 - handle تا `release()` یا پایان عمر object باز می‌ماند؛ `release()` در حالت آزاد idempotent است. همهٔ عملیات mutation updater باید همین lock identity را رعایت کنند.
 - این قفل advisory است؛ هر process دیگری که release/data را تغییر می‌دهد باید همین پروتکل را رعایت کند. تضمین flock روی filesystemهای شبکه‌ای بدون preflight مستقل فرض نمی‌شود.
 - maintenance/quiescence gate، journal پایدار، backup/restore orchestration و migration transaction هنوز وجود ندارند.
+
+
+## ۱۳. MaintenanceGate فایل‌محور (برش فعلی)
+
+- قرارداد `MaintenanceGate` عملیات `enter(operationId)`، `leave(operationId)` و `isActive()` را تعریف می‌کند.
+- `FileMaintenanceGate` یک marker محدود JSON در control directory خصوصی می‌نویسد؛ marker شامل schema version، operation ID و زمان UTC/offset-aware شروع maintenance است و secret یا دادهٔ کاربر ندارد.
+- ایجاد marker با `fopen(..., 'x+b')` انجام می‌شود تا marker موجود overwrite نشود؛ mode فایل 0600 است. marker خراب، symlink، نوع/permission ناامن یا schema ناشناخته fail-closed است.
+- فقط همان operation ID می‌تواند marker را پاک کند؛ marker stale یا خراب خودکار پاک نمی‌شود. پس از crash، میزبان باید ابتدا recovery را انجام دهد و سپس gate را با کنترل عملیاتی باز کند.
+- این adapter فقط state marker را ثبت و گزارش می‌کند؛ خودش درخواست HTTP یا writeهای application را متوقف نمی‌کند. Host request/middleware layer باید `isActive()` را بررسی کند و در حالت maintenance، writeهای guest/merchant و processهای ناسازگار را رد کند.
+- `enter` و `leave` باید زیر global `UpdaterLock` اجرا شوند. این marker به‌تنهایی journal یا recovery transaction نیست.
