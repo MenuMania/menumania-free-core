@@ -31,7 +31,8 @@ final class MenuManagement
 
     public function addCategory(string $menuId, string $title): Category
     {
-        $snapshot = $this->loadMenuSnapshot($menuId);\n        $menu = $snapshot->menu();
+        $snapshot = $this->loadMenuSnapshot($menuId);
+        $menu = $snapshot->menu();
         $category = new Category(
             $this->ids->generate(),
             $menuId,
@@ -46,7 +47,8 @@ final class MenuManagement
 
     public function renameCategory(string $menuId, string $categoryId, string $title): Category
     {
-        $snapshot = $this->loadMenuSnapshot($menuId);\n        $menu = $snapshot->menu();
+        $snapshot = $this->loadMenuSnapshot($menuId);
+        $menu = $snapshot->menu();
         $category = $this->findCategory($menu, $categoryId)->withTitle($title);
         $this->menus->save($menu->replaceCategory($category), $snapshot->revision());
 
@@ -55,7 +57,8 @@ final class MenuManagement
 
     public function deactivateCategory(string $menuId, string $categoryId): Category
     {
-        $snapshot = $this->loadMenuSnapshot($menuId);\n        $menu = $snapshot->menu();
+        $snapshot = $this->loadMenuSnapshot($menuId);
+        $menu = $snapshot->menu();
         $category = $this->findCategory($menu, $categoryId)->withActiveStatus(false);
         $this->menus->save($menu->replaceCategory($category), $snapshot->revision());
 
@@ -64,7 +67,8 @@ final class MenuManagement
 
     public function activateCategory(string $menuId, string $categoryId): Category
     {
-        $snapshot = $this->loadMenuSnapshot($menuId);\n        $menu = $snapshot->menu();
+        $snapshot = $this->loadMenuSnapshot($menuId);
+        $menu = $snapshot->menu();
         $category = $this->findCategoryIncludingInactive($menu, $categoryId)->withActiveStatus(true);
         $this->menus->save($menu->replaceCategory($category), $snapshot->revision());
 
@@ -80,7 +84,8 @@ final class MenuManagement
         bool $available = true,
         ?string $mediaReference = null
     ): MenuItem {
-        $snapshot = $this->loadMenuSnapshot($menuId);\n        $menu = $snapshot->menu();
+        $snapshot = $this->loadMenuSnapshot($menuId);
+        $menu = $snapshot->menu();
         $this->findCategory($menu, $categoryId);
 
         $item = new MenuItem(
@@ -108,7 +113,8 @@ final class MenuManagement
         bool $available,
         ?string $mediaReference
     ): MenuItem {
-        $snapshot = $this->loadMenuSnapshot($menuId);\n        $menu = $snapshot->menu();
+        $snapshot = $this->loadMenuSnapshot($menuId);
+        $menu = $snapshot->menu();
         $existing = $this->findMenuItem($menu, $itemId);
         $updated = $existing
             ->withTitle($title)
@@ -124,7 +130,8 @@ final class MenuManagement
 
     public function moveMenuItem(string $menuId, string $itemId, string $destinationCategoryId): MenuItem
     {
-        $snapshot = $this->loadMenuSnapshot($menuId);\n        $menu = $snapshot->menu();
+        $snapshot = $this->loadMenuSnapshot($menuId);
+        $menu = $snapshot->menu();
         $this->findCategory($menu, $destinationCategoryId);
         $item = $this->findMenuItem($menu, $itemId);
 
@@ -143,7 +150,8 @@ final class MenuManagement
 
     public function deactivateMenuItem(string $menuId, string $itemId): MenuItem
     {
-        $snapshot = $this->loadMenuSnapshot($menuId);\n        $menu = $snapshot->menu();
+        $snapshot = $this->loadMenuSnapshot($menuId);
+        $menu = $snapshot->menu();
         $item = $this->findMenuItem($menu, $itemId)->withActiveStatus(false);
         $this->menus->save($menu->replaceItem($item), $snapshot->revision());
 
@@ -152,7 +160,8 @@ final class MenuManagement
 
     public function activateMenuItem(string $menuId, string $itemId): MenuItem
     {
-        $snapshot = $this->loadMenuSnapshot($menuId);\n        $menu = $snapshot->menu();
+        $snapshot = $this->loadMenuSnapshot($menuId);
+        $menu = $snapshot->menu();
         $item = $this->findMenuItemIncludingInactive($menu, $itemId);
         $this->findCategory($menu, $item->categoryId());
         $activated = $item->withActiveStatus(true);
