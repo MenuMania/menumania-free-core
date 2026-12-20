@@ -1,0 +1,227 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MenuMania\FreeCore\Updater\Infrastructure\Filesystem;
+
+use MenuMania\FreeCore\Updater\Contract\ReleaseManager;
+use MenuMania\FreeCore\Updater\UpdaterException;
+
+/**
+ * Filesystem release layout using same-filesystem directory promotion and
+ * atomic symlink replacement. The host must serialize mutations with its
+ * deployment-wide updater lock.
+ */
+final class FileReleaseManager implements ReleaseManager
+{
+    private string $releaseRoot;
+    private string $stagingRoot;
+    private string $activePointer;
+
+    public function __construct(string $releaseRoot, string $stagingRoot, string $activePointerPath)
+    {
+        $releaseStat = self::directoryStat($releaseRoot, false);
+        $stagingStat = self::directoryStat($stagingRoot, true);
+        if ($releaseStat['dev'] !== $stagingStat['dev']) {
+            throw new UpdaterException('Release and staging directories must be on the same filesystem.');
+        }
+
+        $release = realpath($releaseRoot);
+        $staging = realpath($stagingRoot);
+        if ($release === false || $staging === false || self::isWithin($staging, $release) || self::isWithin($release, $staging)) {
+            throw new UpdaterException('Release and staging directories must be separate canonical directories.');
+        }
+
+        $pointerParentInput = dirname($activePointerPath);
+        $pointerName = basename($activePointerPath);
+        if (
+            $pointerName === ''
+            || $pointerName === '.'
+            || $pointerName === '..'
+            || preg_match('/^[A-Za-z0-9._-]{1,128}$/D', $pointerName) !== 1
+        ) {
+            throw new UpdaterException('The active release pointer path is invalid.');
+        }
+        self::directoryStat($pointerParentInput, false);
+        $pointerParent = realpath($pointerParentInput);
+        if ($pointerParent === false) {
+            throw new UpdaterException('The active release pointer directory is unavailable.');
+        }
+
+        $this->releaseRoot = $release;
+        $this->stagingRoot = $staging;
+        $this->activePointer = $pointerParent . DIRECTORY_SEPARATOR . $pointerName;
+    }
+
+    public function createStagingDirectory(string $releaseId): string
+    {
+        self::assertReleaseId($releaseId);
+        $path = $this->stagingRoot . DIRECTORY_SEPARATOR . $releaseId . '-' . bin2hex(random_bytes(12));
+        if (!@mkdir($path, 0700)) {
+            throw new UpdaterException('A private release staging directory could not be created.');
+        }
+        $stat = @lstat($path);
+        $real = realpath($path);
+        if (
+            $stat === false
+            || (($stat['mode'] & 0170000) !== 0040000)
+            || is_link($path)
+            || $real === false
+            || dirname($real) !== $this->stagingRoot
+            || (($stat['mode'] & 0077) !== 0)
+        ) {
+            throw new UpdaterException('The created release staging directory is unsafe.');
+        }
+
+        return $real;
+    }
+
+    public function promoteStagingDirectory(string $stagingDirectory, string $releaseId): string
+    {
+        self::assertReleaseId($releaseId);
+        $sourceStat = @lstat($stagingDirectory);
+        $source = realpath($stagingDirectory);
+        if (
+            $sourceStat === false
+            || (($sourceStat['mode'] & 0170000) !== 0040000)
+            || is_link($stagingDirectory)
+            || $source === false
+            || dirname($source) !== $this->stagingRoot
+            || (($sourceStat['mode'] & 0077) !== 0)
+        ) {
+            throw new UpdaterException('The release staging path is not a private direct child of the staging root.');
+        }
+
+        $destination = $this->releaseRoot . DIRECTORY_SEPARATOR . $releaseId;
+        if (@lstat($destination) !== false) {
+            throw new UpdaterException('The target release directory already exists.');
+        }
+        if (!@rename($source, $destination)) {
+            throw new UpdaterException('The staged release could not be promoted atomically.');
+        }
+
+        $promoted = realpath($destination);
+        $promotedStat = @lstat($destination);
+        if (
+            $promoted === false
+            || $promotedStat === false
+            || (($promotedStat['mode'] & 0170000) !== 0040000)
+            || is_link($destination)
+            || dirname($promoted) !== $this->releaseRoot
+        ) {
+            throw new UpdaterException('The promoted release directory failed verification.');
+        }
+
+        return $promoted;
+    }
+
+    public function activeRelease(): ?string
+    {
+        $pointerStat = @lstat($this->activePointer);
+        if ($pointerStat === false) {
+            return null;
+        }
+        if (($pointerStat['mode'] & 0170000) !== 0120000 || !is_link($this->activePointer)) {
+            throw new UpdaterException('The active release pointer exists but is not a symlink.');
+        }
+
+        $linkTarget = @readlink($this->activePointer);
+        if ($linkTarget === false || $linkTarget === '') {
+            throw new UpdaterException('The active release pointer target cannot be read.');
+        }
+        $rawTarget = self::isAbsolutePath($linkTarget)
+            ? $linkTarget
+            : dirname($this->activePointer) . DIRECTORY_SEPARATOR . $linkTarget;
+        $targetStat = @lstat($rawTarget);
+        $target = realpath($rawTarget);
+        if (
+            $targetStat === false
+            || (($targetStat['mode'] & 0170000) !== 0040000)
+            || is_link($rawTarget)
+            || $target === false
+            || dirname($target) !== $this->releaseRoot
+        ) {
+            throw new UpdaterException('The active release pointer does not reference a valid versioned release.');
+        }
+
+        return $target;
+    }
+
+    public function activate(string $releasePath): void
+    {
+        $releaseStat = @lstat($releasePath);
+        $release = realpath($releasePath);
+        if (
+            $releaseStat === false
+            || (($releaseStat['mode'] & 0170000) !== 0040000)
+            || is_link($releasePath)
+            || $release === false
+            || dirname($release) !== $this->releaseRoot
+        ) {
+            throw new UpdaterException('The requested active release is not a valid direct child of the release root.');
+        }
+
+        // Refuse to replace an unexpected regular file or a pointer escaping the release root.
+        $this->activeRelease();
+
+        $temporaryPointer = dirname($this->activePointer)
+            . DIRECTORY_SEPARATOR
+            . '.' . basename($this->activePointer)
+            . '.next-' . bin2hex(random_bytes(12));
+        if (!@symlink($release, $temporaryPointer)) {
+            throw new UpdaterException('A temporary active release pointer could not be created.');
+        }
+
+        $temporaryTarget = @readlink($temporaryPointer);
+        if ($temporaryTarget !== $release || realpath($temporaryTarget) !== $release) {
+            @unlink($temporaryPointer);
+            throw new UpdaterException('The temporary active release pointer failed verification.');
+        }
+
+        if (!@rename($temporaryPointer, $this->activePointer)) {
+            @unlink($temporaryPointer);
+            throw new UpdaterException('The active release pointer could not be switched atomically.');
+        }
+
+        if ($this->activeRelease() !== $release) {
+            throw new UpdaterException('The active release pointer failed post-switch verification.');
+        }
+    }
+
+    /** @return array{dev: int, mode: int} */
+    private static function directoryStat(string $path, bool $private): array
+    {
+        $stat = @lstat($path);
+        $real = realpath($path);
+        if (
+            $stat === false
+            || (($stat['mode'] & 0170000) !== 0040000)
+            || is_link($path)
+            || $real === false
+            || (($stat['mode'] & 0700) !== 0700)
+            || ($private && (($stat['mode'] & 0077) !== 0))
+            || (!$private && (($stat['mode'] & 0022) !== 0))
+        ) {
+            throw new UpdaterException('A configured release directory has unsafe type or permissions.');
+        }
+
+        return ['dev' => $stat['dev'], 'mode' => $stat['mode']];
+    }
+
+    private static function assertReleaseId(string $releaseId): void
+    {
+        if (preg_match('/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/D', $releaseId) !== 1) {
+            throw new UpdaterException('The release identifier is invalid.');
+        }
+    }
+
+    private static function isWithin(string $path, string $root): bool
+    {
+        return strpos($path . DIRECTORY_SEPARATOR, rtrim($root, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR) === 0;
+    }
+
+    private static function isAbsolutePath(string $path): bool
+    {
+        return isset($path[0]) && ($path[0] === DIRECTORY_SEPARATOR || preg_match('/^[A-Za-z]:[\\\\\/]/', $path) === 1);
+    }
+}
