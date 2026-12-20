@@ -142,7 +142,7 @@ final class FileTicketRepository implements TicketRepository
                 throw new FileTicketRepositoryException('The ticket data could not be committed.');
             }
             $temporaryPath = null;
-        } catch (TicketConcurrencyException | FileTicketRepositoryException $exception) {
+        } catch (TicketConcurrencyException | TicketHistoryMutationException | FileTicketRepositoryException $exception) {
             throw $exception;
         } catch (Throwable $exception) {
             throw new FileTicketRepositoryException('The ticket data could not be saved.', 0, $exception);
