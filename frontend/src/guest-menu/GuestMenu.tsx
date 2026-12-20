@@ -30,7 +30,13 @@ function GuestImage({ item }: { item: GuestMenuItem }) {
     setLoading(false);
     try {
       const response = await fetch(item.imageUrl!, { method: "HEAD", mode: "cors" });
-      if (response.status >= 400 && response.status < 500) {
+      // Retry method/rate-limit/server failures; other client errors are permanent.
+      const transientStatus = response.status === 405
+        || response.status === 408
+        || response.status === 425
+        || response.status === 429
+        || response.status >= 500;
+      if (!transientStatus) {
         setRetrying(false);
         setFailed(true);
         return;
