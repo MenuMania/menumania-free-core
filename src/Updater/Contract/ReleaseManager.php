@@ -22,6 +22,9 @@ interface ReleaseManager
      */
     public function promoteStagingDirectory(string $stagingDirectory, string $releaseId): string;
 
+    /** Return a canonical versioned release path, or null when that release does not exist. */
+    public function findRelease(string $releaseId): ?string;
+
     /** Return the canonical active release path, or null when no pointer exists. */
     public function activeRelease(): ?string;
 
