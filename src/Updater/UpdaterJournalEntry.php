@@ -74,6 +74,7 @@ final class UpdaterJournalEntry
             throw new UpdaterException('The updater journal backup reference list is invalid.');
         }
         $seen = [];
+        $seenResources = [];
         foreach ($backupReferences as $reference) {
             if (!($reference instanceof MigrationBackupReference)) {
                 throw new UpdaterException('An updater journal backup reference is invalid.');
@@ -81,7 +82,11 @@ final class UpdaterJournalEntry
             if (isset($seen[$reference->id()])) {
                 throw new UpdaterException('The updater journal contains a duplicate backup reference.');
             }
+            if (isset($seenResources[$reference->resource()])) {
+                throw new UpdaterException('The updater journal contains more than one backup for a resource.');
+            }
             $seen[$reference->id()] = true;
+            $seenResources[$reference->resource()] = true;
         }
 
         $this->operationId = $operationId;
