@@ -65,6 +65,8 @@ final class FileReleaseManager implements ReleaseManager
         if (!@mkdir($path, 0700)) {
             throw new UpdaterException('A private release staging directory could not be created.');
         }
+        clearstatcache(true, $path);
+        clearstatcache(true, $path);
         $stat = @lstat($path);
         $real = realpath($path);
         if (
@@ -271,6 +273,7 @@ final class FileReleaseManager implements ReleaseManager
         self::assertReleaseId($releaseId);
         self::directoryStat($this->releaseRoot, false);
         self::directoryStat($this->stagingRoot, true);
+        clearstatcache(true, $stagingDirectory);
         $sourceStat = @lstat($stagingDirectory);
         $source = realpath($stagingDirectory);
         if (
@@ -373,6 +376,7 @@ final class FileReleaseManager implements ReleaseManager
         $rawTarget = self::isAbsolutePath($linkTarget)
             ? $linkTarget
             : dirname($this->activePointer) . DIRECTORY_SEPARATOR . $linkTarget;
+        clearstatcache(true, $rawTarget);
         $targetStat = @lstat($rawTarget);
         $target = realpath($rawTarget);
         if (
@@ -450,6 +454,7 @@ final class FileReleaseManager implements ReleaseManager
             || is_link($path)
             || $real === false
             || (($stat['mode'] & 0700) !== 0700)
+            || (($stat['mode'] & 07000) !== 0)
             || ($private && (($stat['mode'] & 0077) !== 0))
             || (!$private && (($stat['mode'] & 0022) !== 0))
         ) {
