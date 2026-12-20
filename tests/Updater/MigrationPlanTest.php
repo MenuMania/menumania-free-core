@@ -29,6 +29,32 @@ final class MigrationPlanTest extends TestCase
         self::assertSame(7168, $plan->totalRequiredFreeBytes());
     }
 
+
+    public function testResourceMapKeyOrderDoesNotChangeTheMigrationPlan(): void
+    {
+        $plan = new MigrationPlan(
+            ['ticket' => 1, 'menu' => 1],
+            [
+                new MigrationStep('menu-1-2', 'menu', 1, 2, 0),
+                new MigrationStep('ticket-1-2', 'ticket', 1, 2, 0),
+            ],
+            ['menu' => 2, 'ticket' => 2]
+        );
+
+        self::assertSame(['menu' => 1, 'ticket' => 1], $plan->sourceVersions());
+        self::assertSame(['menu' => 2, 'ticket' => 2], $plan->targetVersions());
+    }
+
+    public function testRejectsAssociativeStepCollection(): void
+    {
+        $this->expectException(UpdaterException::class);
+        new MigrationPlan(
+            ['menu' => 1],
+            ['unexpected-key' => new MigrationStep('menu-1-2', 'menu', 1, 2, 0)],
+            ['menu' => 2]
+        );
+    }
+
     public function testAcceptsResourceWithNoSchemaChange(): void
     {
         $plan = new MigrationPlan(
