@@ -95,6 +95,27 @@ final class FileReleaseManagerTest extends TestCase
         self::assertDirectoryExists($second);
     }
 
+
+    public function testFindsExistingVersionedReleaseAndReturnsNullForMissing(): void
+    {
+        $release = $this->release('1.0.0');
+
+        self::assertSame($release, $this->manager->findRelease('1.0.0'));
+        self::assertNull($this->manager->findRelease('2.0.0'));
+    }
+
+    public function testFindReleaseRejectsSymlinkDirectory(): void
+    {
+        $outside = $this->root . '/outside';
+        mkdir($outside, 0700);
+        if (!@symlink($outside, $this->releases . '/linked')) {
+            self::markTestSkipped('Symlinks are not available in this test environment.');
+        }
+
+        $this->expectException(UpdaterException::class);
+        $this->manager->findRelease('linked');
+    }
+
     public function testRejectsReleaseIdentifierTraversal(): void
     {
         $this->expectException(UpdaterException::class);
