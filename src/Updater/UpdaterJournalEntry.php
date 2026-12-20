@@ -33,11 +33,11 @@ final class UpdaterJournalEntry
     private DateTimeImmutable $startedAt;
     private DateTimeImmutable $updatedAt;
     private ?string $stepId;
-    /** @var string[] */
+    /** @var MigrationBackupReference[] */
     private array $backupReferences;
 
     /**
-     * @param string[] $backupReferences Opaque host backup identifiers only; never paths or URLs.
+     * @param MigrationBackupReference[] $backupReferences Opaque host backup references only; never paths or URLs.
      */
     public function __construct(
         string $operationId,
