@@ -4,9 +4,12 @@ declare(strict_types=1);
 
 namespace MenuMania\FreeCore\Infrastructure\Filesystem;
 
+use DateTimeImmutable;
 use JsonException;
 use MenuMania\FreeCore\Contract\MenuConcurrencyException;
 use MenuMania\FreeCore\Contract\MenuRepository;
+use MenuMania\FreeCore\Contract\MediaRetentionRepository;
+use MenuMania\FreeCore\Contract\Clock;
 use MenuMania\FreeCore\Contract\MenuRepositorySnapshot;
 use MenuMania\FreeCore\Domain\Category;
 use MenuMania\FreeCore\Domain\Menu;
@@ -19,11 +22,12 @@ use Throwable;
  * The configured directory must be private to the application and outside
  * the public web root. The host remains responsible for authorization.
  */
-final class FileMenuRepository implements MenuRepository
+final class FileMenuRepository implements MenuRepository, MediaRetentionRepository
 {
     private string $directory;
+    private ?Clock $clock;
 
-    public function __construct(string $directory)
+    public function __construct(string $directory, ?Clock $clock = null)
     {
         if ($directory === '' || is_link($directory)) {
             throw new FileMenuRepositoryException('The menu storage directory is invalid.');
@@ -37,6 +41,7 @@ final class FileMenuRepository implements MenuRepository
         $this->directory = $resolved === DIRECTORY_SEPARATOR
             ? DIRECTORY_SEPARATOR
             : rtrim($resolved, DIRECTORY_SEPARATOR);
+        $this->clock = $clock;
     }
 
     public function findById(string $menuId): ?Menu
@@ -77,10 +82,16 @@ final class FileMenuRepository implements MenuRepository
         }
 
         $menuId = $menu->id();
-        $lock = $this->openLock($menuId);
+        // Serialize Menu mutations with media cleanup across the whole repository.
+        $coordinationLock = $this->openLock("\0media-retention-coordination");
+        $lock = null;
         $temporaryPath = null;
 
         try {
+            if (!flock($coordinationLock, LOCK_EX)) {
+                throw new FileMenuRepositoryException('The repository could not be locked for media coordination.');
+            }
+            $lock = $this->openLock($menuId);
             if (!flock($lock, LOCK_EX)) {
                 throw new FileMenuRepositoryException('The menu could not be locked for writing.');
             }
@@ -108,6 +119,8 @@ final class FileMenuRepository implements MenuRepository
                 }
                 $nextRevision = $expectedRevision + 1;
             }
+
+            $this->refreshMediaRetentionState($this->nowTimestamp());
 
             try {
                 $payload = json_encode(
@@ -147,15 +160,284 @@ final class FileMenuRepository implements MenuRepository
                 throw new FileMenuRepositoryException('The menu data could not be committed.');
             }
             $temporaryPath = null;
+            $this->refreshMediaRetentionState($this->nowTimestamp());
         } finally {
             if ($temporaryPath !== null && file_exists($temporaryPath)) {
                 @unlink($temporaryPath);
             }
-            flock($lock, LOCK_UN);
-            fclose($lock);
+            if (is_resource($lock)) {
+                flock($lock, LOCK_UN);
+                fclose($lock);
+            }
+            flock($coordinationLock, LOCK_UN);
+            fclose($coordinationLock);
         }
 
         return $nextRevision;
+    }
+
+
+    /**
+     * @param callable(string): void $deleteMedia
+     */
+    public function pruneUnreferencedMedia(
+        callable $deleteMedia,
+        DateTimeImmutable $now,
+        int $retentionSeconds
+    ): int {
+        if ($retentionSeconds < 0) {
+            throw new FileMenuRepositoryException('The media retention period is invalid.');
+        }
+
+        $lock = $this->openLock("\0media-retention-coordination");
+        try {
+            if (!flock($lock, LOCK_EX)) {
+                throw new FileMenuRepositoryException('The repository could not be locked for media cleanup.');
+            }
+
+            $state = $this->readMediaRetentionState();
+            $active = $this->scanActiveMediaReferences();
+            $nowTimestamp = $now->getTimestamp();
+            $cutoff = $nowTimestamp - $retentionSeconds;
+            $deleted = 0;
+
+            foreach ($active as $key => $reference) {
+                $state['entries'][$key] = [
+                    'reference' => $reference,
+                    'retired_at' => null,
+                ];
+            }
+
+            foreach ($state['entries'] as $key => $entry) {
+                if (isset($active[$key])) {
+                    continue;
+                }
+
+                if ($entry['retired_at'] === null) {
+                    $entry['retired_at'] = $nowTimestamp;
+                    $state['entries'][$key] = $entry;
+                    continue;
+                }
+
+                if ($entry['retired_at'] <= $cutoff) {
+                    // Hold the repository-wide lock through deletion so a save
+                    // or restore cannot revive the reference midway.
+                    $deleteMedia($entry['reference']);
+                    unset($state['entries'][$key]);
+                    $deleted++;
+                }
+            }
+
+            $this->writeMediaRetentionState($state);
+            return $deleted;
+        } finally {
+            flock($lock, LOCK_UN);
+            fclose($lock);
+        }
+    }
+
+    private function nowTimestamp(): int
+    {
+        $now = $this->clock === null ? new DateTimeImmutable('now') : $this->clock->now();
+        return $now->getTimestamp();
+    }
+
+    /**
+     * @param array{schema_version: int, entries: array<string, array{reference: string, retired_at: int|null}>} $state
+     */
+    private function refreshMediaRetentionState(int $now): void
+    {
+        $state = $this->readMediaRetentionState();
+        $active = $this->scanActiveMediaReferences();
+
+        foreach ($active as $key => $reference) {
+            $state['entries'][$key] = [
+                'reference' => $reference,
+                'retired_at' => null,
+            ];
+        }
+
+        foreach ($state['entries'] as $key => $entry) {
+            if (!isset($active[$key]) && $entry['retired_at'] === null) {
+                $entry['retired_at'] = $now;
+                $state['entries'][$key] = $entry;
+            }
+        }
+
+        $this->writeMediaRetentionState($state);
+    }
+
+    /** @return array<string, string> */
+    private function scanActiveMediaReferences(): array
+    {
+        $active = [];
+        foreach (glob($this->directoryPath('*.json')) ?: [] as $path) {
+            $contents = $this->readMenuContentsForIndex($path);
+            try {
+                $document = json_decode($contents, true, 512, JSON_THROW_ON_ERROR);
+            } catch (Throwable $exception) {
+                throw new FileMenuRepositoryException('A stored menu could not be inspected for media references.', 0, $exception);
+            }
+
+            $menuId = is_array($document) && isset($document['menu']['id']) && is_string($document['menu']['id'])
+                ? $document['menu']['id']
+                : null;
+            if ($menuId === null || $this->dataPath($menuId) !== $path) {
+                throw new FileMenuRepositoryException('A stored menu has an invalid media-reference index identity.');
+            }
+
+            $snapshot = $this->readStoredMenu($path, $menuId);
+            foreach ($snapshot->menu()->items() as $item) {
+                $reference = $item->mediaReference();
+                if ($reference !== null && trim($reference) !== '') {
+                    $active[hash('sha256', $reference)] = $reference;
+                }
+            }
+        }
+
+        return $active;
+    }
+
+    private function readMenuContentsForIndex(string $path): string
+    {
+        if (is_link($path)) {
+            throw new FileMenuRepositoryException('A stored menu is unsafe for media-reference inspection.');
+        }
+        $stream = @fopen($path, 'rb');
+        if ($stream === false) {
+            throw new FileMenuRepositoryException('A stored menu could not be inspected for media references.');
+        }
+        try {
+            $opened = fstat($stream);
+            $stat = @lstat($path);
+            if (
+                $opened === false || $stat === false
+                || (($opened['mode'] & 0170000) !== 0100000)
+                || (($opened['mode'] & 0777) !== 0600)
+                || (($stat['mode'] & 0777) !== 0600)
+                || $opened['nlink'] !== 1 || $stat['nlink'] !== 1
+                || $opened['ino'] !== $stat['ino'] || $opened['dev'] !== $stat['dev']
+            ) {
+                throw new FileMenuRepositoryException('A stored menu is unsafe for media-reference inspection.');
+            }
+            $contents = stream_get_contents($stream);
+            if ($contents === false) {
+                throw new FileMenuRepositoryException('A stored menu could not be inspected for media references.');
+            }
+            return $contents;
+        } finally {
+            fclose($stream);
+        }
+    }
+
+    /**
+     * @return array{schema_version: int, entries: array<string, array{reference: string, retired_at: int|null}>}
+     */
+    private function readMediaRetentionState(): array
+    {
+        $path = $this->directoryPath('media-retention.state');
+        clearstatcache(true, $path);
+        if (@lstat($path) === false) {
+            return ['schema_version' => 1, 'entries' => []];
+        }
+        if (is_link($path)) {
+            throw new FileMenuRepositoryException('The media retention state file is unsafe.');
+        }
+
+        $stream = @fopen($path, 'rb');
+        if ($stream === false) {
+            throw new FileMenuRepositoryException('The media retention state file could not be opened.');
+        }
+
+        try {
+            $opened = fstat($stream);
+            $stat = @lstat($path);
+            if (
+                $opened === false || $stat === false
+                || (($opened['mode'] & 0170000) !== 0100000)
+                || (($opened['mode'] & 0777) !== 0600)
+                || (($stat['mode'] & 0777) !== 0600)
+                || $opened['nlink'] !== 1 || $stat['nlink'] !== 1
+                || $opened['ino'] !== $stat['ino'] || $opened['dev'] !== $stat['dev']
+            ) {
+                throw new FileMenuRepositoryException('The media retention state file is unsafe.');
+            }
+            $contents = stream_get_contents($stream);
+            if ($contents === false) {
+                throw new FileMenuRepositoryException('The media retention state file could not be read.');
+            }
+        } finally {
+            fclose($stream);
+        }
+
+        try {
+            $data = json_decode($contents, true, 512, JSON_THROW_ON_ERROR);
+            if (!is_array($data) || array_keys($data) !== ['schema_version', 'entries'] || $data['schema_version'] !== 1 || !is_array($data['entries'])) {
+                throw new FileMenuRepositoryException('The media retention state structure is invalid.');
+            }
+            $entries = [];
+            foreach ($data['entries'] as $key => $entry) {
+                if (
+                    !is_string($key) || preg_match('/^[a-f0-9]{64}$/D', $key) !== 1
+                    || !is_array($entry) || array_keys($entry) !== ['reference', 'retired_at']
+                    || !is_string($entry['reference'])
+                    || hash('sha256', $entry['reference']) !== $key
+                    || ($entry['retired_at'] !== null && (!is_int($entry['retired_at']) || $entry['retired_at'] < 0))
+                ) {
+                    throw new FileMenuRepositoryException('The media retention state entry is invalid.');
+                }
+                $entries[$key] = $entry;
+            }
+            return ['schema_version' => 1, 'entries' => $entries];
+        } catch (FileMenuRepositoryException $exception) {
+            throw $exception;
+        } catch (Throwable $exception) {
+            throw new FileMenuRepositoryException('The media retention state file is invalid.', 0, $exception);
+        }
+    }
+
+    /**
+     * @param array{schema_version: int, entries: array<string, array{reference: string, retired_at: int|null}>} $state
+     */
+    private function writeMediaRetentionState(array $state): void
+    {
+        $path = $this->directoryPath('media-retention.state');
+        try {
+            $payload = json_encode($state, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT) . "\n";
+        } catch (JsonException $exception) {
+            throw new FileMenuRepositoryException('The media retention state could not be encoded.', 0, $exception);
+        }
+
+        $temporary = $this->directoryPath('.media-retention.' . bin2hex(random_bytes(16)) . '.tmp');
+        $stream = @fopen($temporary, 'xb');
+        if ($stream === false) {
+            throw new FileMenuRepositoryException('A temporary media retention state file could not be created.');
+        }
+
+        try {
+            if (!@chmod($temporary, 0600)) {
+                throw new FileMenuRepositoryException('The media retention state permissions could not be secured.');
+            }
+            $offset = 0;
+            $length = strlen($payload);
+            while ($offset < $length) {
+                $written = fwrite($stream, substr($payload, $offset));
+                if ($written === false || $written === 0) {
+                    throw new FileMenuRepositoryException('The media retention state could not be fully written.');
+                }
+                $offset += $written;
+            }
+            if (!fflush($stream)) {
+                throw new FileMenuRepositoryException('The media retention state could not be flushed.');
+            }
+        } finally {
+            fclose($stream);
+        }
+
+        if (!@rename($temporary, $path)) {
+            @unlink($temporary);
+            throw new FileMenuRepositoryException('The media retention state could not be committed.');
+        }
     }
 
     /**
