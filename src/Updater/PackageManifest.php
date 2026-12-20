@@ -18,6 +18,11 @@ final class PackageManifest
     private const MAX_FILES = 2000;
     private const MAX_FILE_BYTES = 20971520;
     private const MAX_TOTAL_BYTES = 104857600;
+    private const MAX_DATA_RESOURCES = 64;
+    private const MAX_MIGRATION_STEPS = 256;
+
+    private int $schemaVersion;
+    private ?MigrationPlan $migrationPlan;
 
     /** @var array<string, mixed> */
     private array $data;
@@ -29,10 +34,12 @@ final class PackageManifest
      * @param array<string, mixed> $data
      * @param array<int, array{path: string, size: int, sha256: string}> $files
      */
-    private function __construct(array $data, array $files)
+    private function __construct(array $data, array $files, int $schemaVersion, ?MigrationPlan $migrationPlan)
     {
         $this->data = $data;
         $this->files = $files;
+        $this->schemaVersion = $schemaVersion;
+        $this->migrationPlan = $migrationPlan;
     }
 
     public static function fromJson(string $json): self
@@ -47,19 +54,20 @@ final class PackageManifest
             throw new UpdaterException('The update manifest is not valid JSON.', 0, $exception);
         }
 
-        self::assertExactKeys(
-            $data,
-            ['schema_version', 'package_id', 'source_version', 'target_version', 'min_php_version', 'files']
-        );
-
-        if (!is_array($data)) {
+        if (!is_array($data) || !isset($data['schema_version']) || !is_int($data['schema_version'])) {
             throw new UpdaterException('The update manifest structure is invalid.');
         }
         /** @var array<string, mixed> $data */
-
-        if (!is_int($data['schema_version']) || $data['schema_version'] !== 1) {
+        $schemaVersion = $data['schema_version'];
+        if (!in_array($schemaVersion, [1, 2], true)) {
             throw new UpdaterException('The update manifest schema is unsupported.');
         }
+
+        $expectedKeys = ['schema_version', 'package_id', 'source_version', 'target_version', 'min_php_version', 'files'];
+        if ($schemaVersion === 2) {
+            $expectedKeys[] = 'data_schema';
+        }
+        self::assertExactKeys($data, $expectedKeys);
 
         foreach (['package_id', 'source_version', 'target_version', 'min_php_version'] as $field) {
             if (!is_string($data[$field]) || $data[$field] === '') {
@@ -131,12 +139,18 @@ final class PackageManifest
         }
 
         $data['files'] = $files;
-        return new self($data, $files);
+        $migrationPlan = $schemaVersion === 2 ? self::parseMigrationPlan($data['data_schema']) : null;
+        return new self($data, $files, $schemaVersion, $migrationPlan);
     }
 
     public function schemaVersion(): int
     {
-        return 1;
+        return $this->schemaVersion;
+    }
+
+    public function migrationPlan(): ?MigrationPlan
+    {
+        return $this->migrationPlan;
     }
 
     public function packageId(): string
