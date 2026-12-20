@@ -98,6 +98,7 @@ final class FileReleaseManager implements ReleaseManager
         }
 
         $destination = $this->releaseRoot . DIRECTORY_SEPARATOR . $releaseId;
+        clearstatcache(true, $destination);
         if (@lstat($destination) !== false) {
             throw new UpdaterException('The target release directory already exists.');
         }
@@ -110,6 +111,7 @@ final class FileReleaseManager implements ReleaseManager
 
     private function verifyPromotedDirectory(string $destination): string
     {
+        clearstatcache(true, $destination);
         $promoted = realpath($destination);
         $promotedStat = @lstat($destination);
         if (
@@ -127,8 +129,15 @@ final class FileReleaseManager implements ReleaseManager
 
     public function activeRelease(): ?string
     {
+        $pointerParent = dirname($this->activePointer);
+        self::directoryStat($pointerParent, false);
+        clearstatcache(true, $this->activePointer);
         $pointerStat = @lstat($this->activePointer);
         if ($pointerStat === false) {
+            $entries = @scandir($pointerParent);
+            if ($entries === false || in_array(basename($this->activePointer), $entries, true)) {
+                throw new UpdaterException('The active release pointer cannot be inspected safely.');
+            }
             return null;
         }
         if (($pointerStat['mode'] & 0170000) !== 0120000 || !is_link($this->activePointer)) {
@@ -159,6 +168,7 @@ final class FileReleaseManager implements ReleaseManager
 
     public function activate(string $releasePath): void
     {
+        clearstatcache(true, $releasePath);
         $releaseStat = @lstat($releasePath);
         $release = realpath($releasePath);
         if (
