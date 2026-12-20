@@ -302,8 +302,17 @@ final class PackageManifest
         }
 
         $segments = explode('/', $path);
+        if (count($segments) > 32) {
+            throw new UpdaterException('An update manifest path exceeds the maximum directory depth.');
+        }
         foreach ($segments as $segment) {
-            if ($segment === '' || $segment === '.' || $segment === '..') {
+            if (
+                $segment === ''
+                || $segment === '.'
+                || $segment === '..'
+                || substr($segment, -1) === '.'
+                || preg_match('/^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\\..*)?$/iD', $segment) === 1
+            ) {
                 throw new UpdaterException('An update manifest path is unsafe.');
             }
         }
