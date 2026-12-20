@@ -198,6 +198,79 @@ final class PackageManifest
 
     /**
      * @param mixed $value
+     */
+    private static function parseMigrationPlan($value): MigrationPlan
+    {
+        self::assertExactKeys($value, ['source_versions', 'target_versions', 'steps']);
+        if (
+            !is_array($value)
+            || !is_array($value['source_versions'])
+            || !is_array($value['target_versions'])
+            || !is_array($value['steps'])
+            || $value['source_versions'] === []
+            || count($value['source_versions']) > self::MAX_DATA_RESOURCES
+            || count($value['target_versions']) > self::MAX_DATA_RESOURCES
+            || count($value['steps']) > self::MAX_MIGRATION_STEPS
+            || ($value['steps'] !== [] && array_keys($value['steps']) !== range(0, count($value['steps']) - 1))
+        ) {
+            throw new UpdaterException('The signed data schema migration declaration is invalid.');
+        }
+
+        /** @var array<string, int> $sourceVersions */
+        $sourceVersions = [];
+        foreach ($value['source_versions'] as $resource => $version) {
+            if (
+                !is_string($resource)
+                || preg_match('/^[a-z][a-z0-9_.-]{0,63}$/D', $resource) !== 1
+                || !is_int($version)
+                || $version < 0
+            ) {
+                throw new UpdaterException('A signed source data schema version is invalid.');
+            }
+            $sourceVersions[$resource] = $version;
+        }
+
+        /** @var array<string, int> $targetVersions */
+        $targetVersions = [];
+        foreach ($value['target_versions'] as $resource => $version) {
+            if (
+                !is_string($resource)
+                || preg_match('/^[a-z][a-z0-9_.-]{0,63}$/D', $resource) !== 1
+                || !is_int($version)
+                || $version < 0
+            ) {
+                throw new UpdaterException('A signed target data schema version is invalid.');
+            }
+            $targetVersions[$resource] = $version;
+        }
+
+        $steps = [];
+        foreach ($value['steps'] as $step) {
+            self::assertExactKeys($step, ['id', 'resource', 'from_version', 'to_version', 'required_free_bytes']);
+            if (
+                !is_array($step)
+                || !is_string($step['id'])
+                || !is_string($step['resource'])
+                || !is_int($step['from_version'])
+                || !is_int($step['to_version'])
+                || !is_int($step['required_free_bytes'])
+            ) {
+                throw new UpdaterException('A signed migration step contains invalid fields.');
+            }
+            $steps[] = new MigrationStep(
+                $step['id'],
+                $step['resource'],
+                $step['from_version'],
+                $step['to_version'],
+                $step['required_free_bytes']
+            );
+        }
+
+        return new MigrationPlan($sourceVersions, $steps, $targetVersions);
+    }
+
+    /**
+     * @param mixed $value
      * @param string[] $keys
      */
     private static function assertExactKeys($value, array $keys): void
