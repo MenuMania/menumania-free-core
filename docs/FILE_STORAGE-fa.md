@@ -28,9 +28,10 @@ $repository = new \MenuMania\FreeCore\Infrastructure\Filesystem\FileMenuReposito
 
 هر Menu در فایل مستقل با ساختار زیر ذخیره می‌شود:
 
-```json
+\`\`\`json
 {
-  "schema_version": 1,
+  "schema_version": 2,
+  "revision": 7,
   "menu": {
     "id": "opaque-menu-id",
     "title": "نام کافه",
@@ -39,11 +40,22 @@ $repository = new \MenuMania\FreeCore\Infrastructure\Filesystem\FileMenuReposito
     "items": []
   }
 }
-```
+\`\`\`
 
-نسخهٔ فعلی schema برابر ۱ است. کلیدها و نوع داده‌ها به‌صورت strict بررسی می‌شوند. نسخهٔ ناشناخته، فیلد ناقص/اضافی، JSON خراب، شناسهٔ ناهماهنگ یا invariant نامعتبر دامنه رد می‌شود. هیچ migration خودکاری در این مرحله وجود ندارد؛ دادهٔ نسخهٔ ناشناخته نباید حدس زده یا بازنویسی شود.
+schema فعلی نسخهٔ ۲ است و فیلد revision یک عدد صحیح مثبت است. فایل‌های schema نسخهٔ ۱ که پیش از اضافه‌شدن revision ساخته شده‌اند، برای سازگاری با revision اولیهٔ ۱ خوانده می‌شوند؛ اولین نوشتن موفق آن‌ها را به schema نسخهٔ ۲ ارتقا می‌دهد. نسخه‌های ناشناخته، فیلد ناقص/اضافی، JSON خراب، شناسهٔ ناهماهنگ یا invariant نامعتبر دامنه رد می‌شوند.
 
 بازسازی aggregate فقط از طریق constructorهای `Menu`، `Category` و `MenuItem` انجام می‌شود تا invariantهای دامنه در زمان خواندن نیز enforce شوند. ترتیب آرایه‌ها عیناً حفظ می‌شود و هیچ sort یا tie-breaker تازه‌ای اعمال نمی‌شود.
+
+## کنترل هم‌زمانی و revision
+
+هر خواندن قابل‌نوشتن باید از `findSnapshotById` استفاده کند تا aggregate و revision را در یک shared-lock واحد دریافت کند. هر mutation با `save($menu, $expectedRevision)` انجام می‌شود:
+- مقدار `null` فقط برای ایجاد منوی جدید و فقط در صورت نبود فایل پذیرفته می‌شود.
+- update فقط وقتی موفق است که revision فعلی دقیقاً با revision snapshot برابر باشد؛ revision ذخیره‌شده یک واحد افزایش می‌یابد.
+- دو writer با revision یکسان نمی‌توانند هر دو commit شوند؛ writer دوم `MenuConcurrencyException` می‌گیرد و هیچ داده‌ای را تغییر نمی‌دهد.
+- Core retry خودکار نمی‌کند؛ میزبان باید conflict را به‌صورت قابل‌فهم مدیریت کند و در صورت نیاز کاربر، snapshot جدید بگیرد و mutation را دوباره اجرا کند.
+- `findById` همچنان برای read-only query موجود است؛ تمام writeها باید از snapshot نسخه‌دار عبور کنند.
+
+مقایسهٔ revision و rename زیر همان per-menu exclusive lock انجام می‌شود. این تضمین برای هر repository adapter لازم است، نه فقط فایل‌سیستم.
 
 ## اتمیک‌بودن و قفل
 
