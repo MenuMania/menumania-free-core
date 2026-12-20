@@ -97,6 +97,7 @@ final class FileMenuRepositoryTest extends TestCase
     {
         $path = $this->dataPath('menu-1');
         file_put_contents($path, '{"broken":');
+        chmod($path, 0600);
 
         try {
             (new FileMenuRepository($this->directory))->findById('menu-1');
@@ -115,6 +116,7 @@ final class FileMenuRepositoryTest extends TestCase
             'schema_version' => 3,
             'menu' => [],
         ], JSON_THROW_ON_ERROR));
+        chmod($path, 0600);
 
         $this->expectException(FileMenuRepositoryException::class);
         (new FileMenuRepository($this->directory))->findById('menu-1');
@@ -134,6 +136,7 @@ final class FileMenuRepositoryTest extends TestCase
     {
         $path = $this->dataPath('menu-1');
         file_put_contents($path, 'not-json');
+        chmod($path, 0600);
         $before = file_get_contents($path);
 
         try {
@@ -271,6 +274,7 @@ final class FileMenuRepositoryTest extends TestCase
                 'items' => [],
             ],
         ], JSON_THROW_ON_ERROR));
+        chmod($path, 0600);
 
         $repository = new FileMenuRepository($this->directory);
         $snapshot = $repository->findSnapshotById('legacy-menu');
@@ -281,6 +285,37 @@ final class FileMenuRepositoryTest extends TestCase
         $document = json_decode((string) file_get_contents($path), true, 512, JSON_THROW_ON_ERROR);
         self::assertSame(2, $document['schema_version']);
         self::assertSame(2, $document['revision']);
+    }
+
+    public function testRejectsMenuFileWithPermissivePermissions(): void
+    {
+        $repository = new FileMenuRepository($this->directory);
+        $repository->save(new Menu('menu-permissions', 'Cafe'), null);
+        chmod($this->dataPath('menu-permissions'), 0644);
+
+        $this->expectException(FileMenuRepositoryException::class);
+        $repository->findById('menu-permissions');
+    }
+
+    public function testRejectsHardLinkedMenuFile(): void
+    {
+        $repository = new FileMenuRepository($this->directory);
+        $repository->save(new Menu('menu-hardlink', 'Cafe'), null);
+        $outside = tempnam(sys_get_temp_dir(), 'menumania-menu-hardlink-');
+        if ($outside === false) {
+            self::fail('Unable to allocate hard-link test path.');
+        }
+        unlink($outside);
+        if (!@link($this->dataPath('menu-hardlink'), $outside)) {
+            self::markTestSkipped('Hard links are not available in this environment.');
+        }
+
+        try {
+            $this->expectException(FileMenuRepositoryException::class);
+            $repository->findById('menu-hardlink');
+        } finally {
+            unlink($outside);
+        }
     }
 
     private function dataPath(string $menuId): string
