@@ -56,7 +56,7 @@ final class MenuManagement
     {
         $snapshot = $this->loadMenuSnapshot($menuId);\n        $menu = $snapshot->menu();
         $category = $this->findCategory($menu, $categoryId)->withActiveStatus(false);
-        $this->menus->save($menu->replaceCategory($category));
+        $this->menus->save($menu->replaceCategory($category), $snapshot->revision());
 
         return $category;
     }
@@ -65,7 +65,7 @@ final class MenuManagement
     {
         $snapshot = $this->loadMenuSnapshot($menuId);\n        $menu = $snapshot->menu();
         $category = $this->findCategoryIncludingInactive($menu, $categoryId)->withActiveStatus(true);
-        $this->menus->save($menu->replaceCategory($category));
+        $this->menus->save($menu->replaceCategory($category), $snapshot->revision());
 
         return $category;
     }
