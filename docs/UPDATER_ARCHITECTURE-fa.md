@@ -207,5 +207,6 @@ Updater عمومی به DB یا filesystem خاص وابسته نمی‌شود. 
 - phaseها و transitionهای مجاز محدود و صریح‌اند: `created`، `preflighted`، `backed_up`، `migrating`، `migrated`، `activated`، `verified`، `completed`، `aborted`، `recovering`، `rolled_back` و `recovery_failed`.
 - backup referenceها شامل فقط شناسهٔ opaque، resource، schema version و SHA-256 هستند؛ مسیر، URL، secret، config یا دادهٔ کاربر در journal ذخیره نمی‌شود. referenceهای قبلی قابل حذف، جابه‌جایی یا تغییر نیستند.
 - `FileUpdaterJournal` JSON محدود را در control directory خصوصی با فایل 0600 می‌نویسد؛ نوشتن از temp file و rename اتمیک در همان directory انجام می‌شود. خواندن، schema، نوع، size، hash/reference metadata و timestamp را fail-closed بررسی می‌کند.
+- این پیاده‌سازی `fflush` و rename را به‌کار می‌برد اما `fsync`/directory fsync ندارد؛ بنابراین atomicity در سطح عملیات فایل و بازیابی پس از crash پردازشی هدف است، نه تضمین durability در قطع برق یا خرابی ناگهانی storage.
 - journal خراب یا ناشناخته خودکار پاک/بازنویسی نمی‌شود. فقط phaseهای terminal مانند `completed`، `aborted` و `rolled_back` با operation ID مطابق قابل clear هستند؛ `recovery_failed` باقی می‌ماند تا recovery دستی/کنترل‌شده.
 - همهٔ mutationها باید زیر `UpdaterLock` اجرا شوند. این برش فقط storage/state machine را فراهم می‌کند؛ orchestration واقعی، اجرای migration، backup/restore، activation و recovery هنوز به هم متصل نشده‌اند.
