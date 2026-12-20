@@ -68,8 +68,8 @@ final class ZipPackageArchiveSnapshot implements PackageArchiveSnapshot
             if (!in_array($stat['comp_method'], [\ZipArchive::CM_STORE, \ZipArchive::CM_DEFLATE], true)) {
                 throw new UpdaterException('The ZIP archive uses an unsupported compression method.');
             }
-            if (isset($stat['encryption_method']) && $stat['encryption_method'] !== 0) {
-                throw new UpdaterException('Encrypted ZIP entries are not supported.');
+            if (!isset($stat['encryption_method']) || $stat['encryption_method'] !== 0) {
+                throw new UpdaterException('Encrypted or unverifiable ZIP entries are not supported.');
             }
             if (!is_int($stat['size']) || !is_int($stat['comp_size']) || $stat['size'] < 0 || $stat['comp_size'] < 0) {
                 throw new UpdaterException('The ZIP archive contains invalid entry sizes.');
