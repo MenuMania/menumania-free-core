@@ -277,11 +277,20 @@ final class UpdaterCoordinator
                 UpdaterJournalEntry::PHASE_PREFLIGHTED,
                 UpdaterJournalEntry::PHASE_BACKED_UP,
             ], true)) {
-                $this->discardInactiveTargetRelease($entry);
-                $this->writePhase(UpdaterJournalEntry::PHASE_ABORTED);
-                $this->leaveGateIfOwned($entry->operationId());
-                $this->journal->clear($entry->operationId());
-                return true;
+                try {
+                    $this->discardInactiveTargetRelease($entry);
+                    $this->writePhase(UpdaterJournalEntry::PHASE_ABORTED);
+                    $this->leaveGateIfOwned($entry->operationId());
+                    $this->journal->clear($entry->operationId());
+                    return true;
+                } catch (Throwable $recoveryFailure) {
+                    $this->markRecoveryFailed($entry->operationId());
+                    throw new UpdaterException(
+                        'Interrupted update cleanup failed; maintenance remains active.',
+                        0,
+                        $recoveryFailure
+                    );
+                }
             }
 
             try {
