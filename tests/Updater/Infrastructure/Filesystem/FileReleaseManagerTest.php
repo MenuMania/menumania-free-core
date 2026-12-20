@@ -38,6 +38,17 @@ final class FileReleaseManagerTest extends TestCase
         if (!isset($this->root) || !is_dir($this->root)) {
             return;
         }
+        $directories = new \RecursiveIteratorIterator(
+            new \RecursiveDirectoryIterator($this->root, \FilesystemIterator::SKIP_DOTS),
+            \RecursiveIteratorIterator::SELF_FIRST
+        );
+        foreach ($directories as $item) {
+            if ($item->isDir() && !$item->isLink()) {
+                @chmod($item->getPathname(), 0700);
+            } elseif (!$item->isLink()) {
+                @chmod($item->getPathname(), 0600);
+            }
+        }
         $iterator = new \RecursiveIteratorIterator(
             new \RecursiveDirectoryIterator($this->root, \FilesystemIterator::SKIP_DOTS),
             \RecursiveIteratorIterator::CHILD_FIRST
@@ -64,6 +75,8 @@ final class FileReleaseManagerTest extends TestCase
 
         self::assertSame(realpath($this->releases . '/1.2.0'), $release);
         self::assertFileExists($release . '/app.php');
+        self::assertSame(0500, fileperms($release) & 0777);
+        self::assertSame(0400, fileperms($release . '/app.php') & 0777);
         self::assertDirectoryDoesNotExist($stage);
     }
 
@@ -140,6 +153,18 @@ final class FileReleaseManagerTest extends TestCase
 
         self::assertSame($release, $this->manager->findRelease('1.0.0'));
         self::assertNull($this->manager->findRelease('2.0.0'));
+    }
+
+
+    public function testFindReleaseRejectsWritableVersionedDirectory(): void
+    {
+        $path = $this->releases . '/writable';
+        mkdir($path, 0700);
+        file_put_contents($path . '/app.php', 'writable');
+        chmod($path . '/app.php', 0600);
+
+        $this->expectException(UpdaterException::class);
+        $this->manager->findRelease('writable');
     }
 
     public function testFindReleaseRejectsSymlinkDirectory(): void
