@@ -24,6 +24,8 @@ function makeAdapter(overrides: Partial<MerchantPanelAdapter> = {}): MerchantPan
     createMenuItem:vi.fn().mockResolvedValue({id:"item-2",title:"قهوه",description:null,priceToman:45000,available:true,active:true,sortOrder:1,mediaReference:null}),
     updateMenuItem:vi.fn().mockResolvedValue({...baseMenu.categories[0].items[0],title:"چای سبز"}),
     moveMenuItem:vi.fn().mockResolvedValue({...baseMenu.categories[0].items[0]}),
+    reorderCategories:vi.fn().mockResolvedValue(undefined),
+    reorderMenuItemsInCategory:vi.fn().mockResolvedValue(undefined),
     activateMenuItem:vi.fn().mockResolvedValue({...baseMenu.categories[0].items[0],active:true}),
     deactivateMenuItem:vi.fn().mockResolvedValue({...baseMenu.categories[0].items[0],active:false}),
     ...overrides
@@ -121,6 +123,25 @@ describe("merchant panel workflows", () => {
     await waitFor(()=>expect(adapter.updateMenuItem).toHaveBeenCalledWith({
       itemId:"item-1",title:"چای سبز",priceToman:30000,description:"گرم",available:true,mediaReference:null
     }));
+  });
+
+  it("saves the cafe-selected category order through the adapter", async () => {
+    const second = {id:"cat-2",title:"خوراکی",sortOrder:1,active:true,items:[]};
+    const adapter = makeAdapter({getMenu:vi.fn().mockResolvedValue({...baseMenu,categories:[...baseMenu.categories,second]})});
+    render(<App adapter={adapter} />);
+    await screen.findByText("چای");
+    fireEvent.click(screen.getByRole("button",{name:"انتقال دسته نوشیدنی به پایین"}));
+    await waitFor(()=>expect(adapter.reorderCategories).toHaveBeenCalledWith(["cat-2","cat-1"]));
+  });
+
+  it("saves the cafe-selected item order within its category", async () => {
+    const secondItem = {id:"item-2",title:"قهوه",description:null,priceToman:45000,available:true,active:true,sortOrder:1,mediaReference:null};
+    const menu = {...baseMenu,categories:[{...baseMenu.categories[0],items:[...baseMenu.categories[0].items,secondItem]}]};
+    const adapter = makeAdapter({getMenu:vi.fn().mockResolvedValue(menu)});
+    render(<App adapter={adapter} />);
+    await screen.findByText("قهوه");
+    fireEvent.click(screen.getByRole("button",{name:"انتقال چای به پایین"}));
+    await waitFor(()=>expect(adapter.reorderMenuItemsInCategory).toHaveBeenCalledWith("cat-1",["item-2","item-1"]));
   });
 
   it("moves an item to another active category through the adapter", async () => {

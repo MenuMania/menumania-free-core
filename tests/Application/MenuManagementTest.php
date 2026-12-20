@@ -89,6 +89,60 @@ final class MenuManagementTest extends TestCase
         self::assertSame('item-1', $repository->menu()->items()[0]->id());
     }
 
+    public function testReorderCategoriesPersistsTheExactCafeOrder(): void
+    {
+        [$service, $repository] = $this->service($this->baseMenu());
+
+        $service->reorderCategories('menu-1', ['category-2', 'category-1']);
+
+        $categories = $repository->menu()->categories();
+        self::assertSame(['category-2', 'category-1'], array_map(
+            static fn (Category $category): string => $category->id(),
+            $categories
+        ));
+        self::assertSame([0, 1], array_map(
+            static fn (Category $category): int => $category->sortOrder(),
+            $categories
+        ));
+    }
+
+    public function testReorderCategoriesRejectsIncompleteOrder(): void
+    {
+        [$service] = $this->service($this->baseMenu());
+
+        $this->expectException(DomainValidationException::class);
+        $service->reorderCategories('menu-1', ['category-1']);
+    }
+
+    public function testReorderItemsPersistsTheExactOrderWithinOneCategory(): void
+    {
+        $menu = $this->baseMenu()->withItem(new MenuItem('item-3', 'category-1', 'Coffee', 300));
+        [$service, $repository] = $this->service($menu);
+
+        $service->reorderMenuItemsInCategory('menu-1', 'category-1', ['item-3', 'item-1']);
+
+        $items = array_values(array_filter(
+            $repository->menu()->items(),
+            static fn (MenuItem $item): bool => $item->categoryId() === 'category-1'
+        ));
+        self::assertSame(['item-3', 'item-1'], array_map(
+            static fn (MenuItem $item): string => $item->id(),
+            $items
+        ));
+        self::assertSame([0, 1], array_map(
+            static fn (MenuItem $item): int => $item->sortOrder(),
+            $items
+        ));
+    }
+
+    public function testReorderItemsRejectsAnItemFromAnotherCategory(): void
+    {
+        [$service] = $this->service($this->baseMenu());
+
+        $this->expectException(DomainValidationException::class);
+        $service->reorderMenuItemsInCategory('menu-1', 'category-1', ['item-2']);
+    }
+
     public function testMoveItemAppendsToDestinationCategory(): void
     {
         [$service, $repository] = $this->service($this->baseMenu());

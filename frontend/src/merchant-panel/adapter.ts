@@ -29,6 +29,10 @@ export interface MerchantPanelAdapter {
     available: boolean;
     mediaReference: string | null;
   }): Promise<MenuItemSnapshot>;
+  /** Replace the complete category order with the cafe's chosen order. */
+  reorderCategories(orderedCategoryIds: string[]): Promise<void>;
+  /** Replace the complete item order inside one category. */
+  reorderMenuItemsInCategory(categoryId: string, orderedItemIds: string[]): Promise<void>;
   moveMenuItem(itemId: string, destinationCategoryId: string): Promise<MenuItemSnapshot>;
   activateMenuItem(itemId: string): Promise<MenuItemSnapshot>;
   deactivateMenuItem(itemId: string): Promise<MenuItemSnapshot>;
