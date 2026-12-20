@@ -89,9 +89,9 @@ Migration معکوس خودکار فرض نمی‌شود. اگر تغییر وا
 - allowlist فقط از تنظیمات میزبان به validator داده می‌شود و manifest قادر به گسترش آن نیست.
 
 - قراردادهای `PackageArchiveReader` و `PackageArchiveSnapshot` مرز بازکردن package محلی و snapshot immutable را تعریف می‌کنند. همان snapshot باید برای enumerate و extract استفاده شود؛ extraction باید hash/size را حین نوشتن دوباره بررسی کند و فقط داخل staging خصوصی بنویسد.
-- این قراردادها هنوز reader مبتنی بر ZIP/TAR یا extractor واقعی نیستند؛ تا پیاده‌سازی و آزمون adapter، بازکردن و نصب archive پشتیبانی‌شده نیست.
+- پیاده‌سازی فعلی این قراردادها در `ZipPackageArchiveReader` و `ZipPackageArchiveSnapshot` است؛ محدودیت‌ها و رفتار ZIP در بخش ۱۰ آمده است.
 
-- این برش هنوز archive format را باز نمی‌کند و چیزی استخراج نمی‌کند. تولیدکنندهٔ `PackageArchiveEntry` باید reader قابل‌اعتماد میزبان باشد و metadata را از همان snapshot immutable بسته‌ای استخراج کند که بعداً برای extraction استفاده می‌شود؛ در غیر این صورت TOCTOU باقی می‌ماند. تا زمان پیاده‌سازی reader/extractor و تست آن، نصب package پشتیبانی‌شده نیست.
+- Reader واقعی ZIP metadata را از snapshot خصوصی immutable استخراج می‌کند و همان snapshot را برای extraction به‌کار می‌برد. این مرحله هنوز release activation یا اجرای کامل updater را فراهم نمی‌کند.
 
 ## 6. پروتکل تراکنشی ارتقا
 
