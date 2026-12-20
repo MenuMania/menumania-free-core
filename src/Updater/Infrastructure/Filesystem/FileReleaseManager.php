@@ -103,7 +103,7 @@ final class FileReleaseManager implements ReleaseManager
             || dirname($real) !== $this->stagingRoot
             || (($stat['mode'] & 0170000) !== 0040000)
             || is_link($stagingDirectory)
-            || (($stat['mode'] & 0077) !== 0)
+            || (($stat['mode'] & 0022) !== 0)
         ) {
             throw new UpdaterException('The staging cleanup path is not a private direct child of the staging root.');
         }
@@ -122,11 +122,11 @@ final class FileReleaseManager implements ReleaseManager
             $directoryStat === false
             || (($directoryStat['mode'] & 0170000) !== 0040000)
             || is_link($directory)
-            || (($directoryStat['mode'] & 0077) !== 0)
+            || (($directoryStat['mode'] & 0022) !== 0)
         ) {
             throw new UpdaterException('A staging subdirectory is unsafe during cleanup.');
         }
-        if (($directoryStat['mode'] & 0200) === 0 && !@chmod($directory, 0700)) {
+        if (($directoryStat['mode'] & 0777) !== 0700 && !@chmod($directory, 0700)) {
             throw new UpdaterException('A read-only staging directory could not be made removable.');
         }
 
@@ -155,10 +155,10 @@ final class FileReleaseManager implements ReleaseManager
                 continue;
             }
 
-            if ($type !== 0100000 || (($stat['mode'] & 0077) !== 0) || $stat['nlink'] !== 1) {
+            if ($type !== 0100000 || (($stat['mode'] & 0022) !== 0) || $stat['nlink'] !== 1) {
                 throw new UpdaterException('A staging file is not a private regular file.');
             }
-            if (($stat['mode'] & 0200) === 0 && !@chmod($path, 0600)) {
+            if (($stat['mode'] & 0777) !== 0600 && !@chmod($path, 0600)) {
                 throw new UpdaterException('A read-only staging file could not be made removable.');
             }
             if (!@unlink($path)) {
@@ -203,12 +203,12 @@ final class FileReleaseManager implements ReleaseManager
             if ($type !== 0100000 || $stat['nlink'] !== 1) {
                 throw new UpdaterException('A release contains a special or hard-linked filesystem entry.');
             }
-            if (!@chmod($path, 0400)) {
+            if (!@chmod($path, 0444)) {
                 throw new UpdaterException('A release file could not be made read-only.');
             }
         }
 
-        if (!@chmod($directory, 0500)) {
+        if (!@chmod($directory, 0555)) {
             throw new UpdaterException('A release directory could not be made read-only.');
         }
     }
@@ -221,9 +221,9 @@ final class FileReleaseManager implements ReleaseManager
             $stat === false
             || (($stat['mode'] & 0170000) !== 0040000)
             || is_link($directory)
-            || (($stat['mode'] & 0077) !== 0)
-            || (($stat['mode'] & 0200) !== 0)
-            || (($stat['mode'] & 0500) !== 0500)
+            || (($stat['mode'] & 0022) !== 0)
+            || (($stat['mode'] & 07000) !== 0)
+            || (($stat['mode'] & 0555) !== 0555)
         ) {
             throw new UpdaterException('A versioned release directory is not private and read-only.');
         }
@@ -239,7 +239,7 @@ final class FileReleaseManager implements ReleaseManager
             $path = $directory . DIRECTORY_SEPARATOR . $entry;
             clearstatcache(true, $path);
             $child = @lstat($path);
-            if ($child === false || is_link($path) || (($child['mode'] & 0077) !== 0)) {
+            if ($child === false || is_link($path) || (($child['mode'] & 0022) !== 0) || (($child['mode'] & 07000) !== 0)) {
                 throw new UpdaterException('A versioned release contains a linked or non-private entry.');
             }
 
@@ -251,8 +251,9 @@ final class FileReleaseManager implements ReleaseManager
             if (
                 $type !== 0100000
                 || $child['nlink'] !== 1
-                || (($child['mode'] & 0200) !== 0)
-                || (($child['mode'] & 0400) !== 0400)
+                || (($child['mode'] & 0022) !== 0)
+                || (($child['mode'] & 07000) !== 0)
+                || (($child['mode'] & 0444) !== 0444)
             ) {
                 throw new UpdaterException('A versioned release file is not a private read-only regular file.');
             }
