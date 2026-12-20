@@ -99,6 +99,8 @@ final class FileUpdaterJournal implements UpdaterJournal
             (($pathStat['mode'] & 0170000) !== 0100000)
             || is_link($this->journalPath)
             || (($pathStat['mode'] & 0077) !== 0)
+            || (($pathStat['mode'] & 07000) !== 0)
+            || $pathStat['nlink'] !== 1
             || $pathStat['size'] < 1
             || $pathStat['size'] > 32768
         ) {
@@ -118,6 +120,8 @@ final class FileUpdaterJournal implements UpdaterJournal
                 || $currentStat === false
                 || $openedStat['dev'] !== $currentStat['dev']
                 || $openedStat['ino'] !== $currentStat['ino']
+                || $openedStat['nlink'] !== 1
+                || $currentStat['nlink'] !== 1
                 || $openedStat['size'] !== $currentStat['size']
                 || (($openedStat['mode'] & 0170000) !== 0100000)
             ) {
@@ -182,6 +186,8 @@ final class FileUpdaterJournal implements UpdaterJournal
                 || (($pathStat['mode'] & 0170000) !== 0100000)
                 || $openedStat['dev'] !== $pathStat['dev']
                 || $openedStat['ino'] !== $pathStat['ino']
+                || $openedStat['nlink'] !== 1
+                || $pathStat['nlink'] !== 1
                 || is_link($temporaryPath)
             ) {
                 throw new UpdaterException('The temporary updater journal file changed unexpectedly.');
