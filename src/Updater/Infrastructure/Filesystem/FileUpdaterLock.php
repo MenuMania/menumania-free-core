@@ -61,9 +61,6 @@ final class FileUpdaterLock implements UpdaterLock
         }
 
         try {
-            if (!@chmod($this->lockPath, 0600)) {
-                throw new UpdaterException('The updater lock file permissions could not be secured.');
-            }
             $openedStat = fstat($handle);
             clearstatcache(true, $this->lockPath);
             $pathStat = @lstat($this->lockPath);
@@ -75,9 +72,23 @@ final class FileUpdaterLock implements UpdaterLock
                 || $openedStat['dev'] !== $pathStat['dev']
                 || $openedStat['ino'] !== $pathStat['ino']
                 || is_link($this->lockPath)
-                || (($pathStat['mode'] & 0077) !== 0)
             ) {
                 throw new UpdaterException('The updater lock file changed or has unsafe metadata.');
+            }
+            if (!@chmod($this->lockPath, 0600)) {
+                throw new UpdaterException('The updater lock file permissions could not be secured.');
+            }
+            clearstatcache(true, $this->lockPath);
+            $securedStat = @lstat($this->lockPath);
+            if (
+                $securedStat === false
+                || (($securedStat['mode'] & 0170000) !== 0100000)
+                || $securedStat['dev'] !== $openedStat['dev']
+                || $securedStat['ino'] !== $openedStat['ino']
+                || is_link($this->lockPath)
+                || (($securedStat['mode'] & 0077) !== 0)
+            ) {
+                throw new UpdaterException('The updater lock file changed while securing its permissions.');
             }
 
             if (!@flock($handle, LOCK_EX | LOCK_NB)) {
