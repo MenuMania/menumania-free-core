@@ -282,6 +282,7 @@ final class UpdaterCoordinatorTest extends TestCase
 
         self::assertSame(['menu' => 1], $this->versions->versions);
         self::assertSame('/releases/1.0.0', $this->releases->activeRelease());
+        self::assertNull($this->releases->findRelease('2.0.0'));
         self::assertFalse($this->gate->isActive());
         self::assertNull($this->journal->current());
     }
@@ -310,6 +311,7 @@ final class UpdaterCoordinatorTest extends TestCase
         self::assertSame(['menu' => 1], $this->versions->versions);
         self::assertSame(0, $migration->applyCount);
         self::assertSame('/releases/1.0.0', $this->releases->activeRelease());
+        self::assertNull($this->releases->findRelease('2.0.0'));
         self::assertFalse($this->gate->isActive());
         self::assertNull($this->journal->current());
     }
@@ -326,6 +328,7 @@ final class UpdaterCoordinatorTest extends TestCase
         }
 
         self::assertSame('/releases/1.0.0', $this->releases->activeRelease());
+        self::assertNull($this->releases->findRelease('2.0.0'));
         self::assertFalse($this->gate->isActive());
         self::assertNull($this->journal->current());
     }
@@ -342,6 +345,7 @@ final class UpdaterCoordinatorTest extends TestCase
         }
 
         self::assertSame('/releases/1.0.0', $this->releases->activeRelease());
+        self::assertNull($this->releases->findRelease('2.0.0'));
         self::assertFalse($this->gate->isActive());
         self::assertNull($this->journal->current());
     }
