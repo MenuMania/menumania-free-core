@@ -2,26 +2,26 @@
 
 declare(strict_types=1);
 
-namespace MenuMania\\FreeCore\\Tests\\Integration;
+namespace MenuMania\FreeCore\Tests\Integration;
 
 use DateTimeImmutable;
-use MenuMania\\FreeCore\\Contract\\Clock;
-use MenuMania\\FreeCore\\Updater\\Contract\\DataSchemaVersionProvider;
-use MenuMania\\FreeCore\\Updater\\Contract\\ManifestSignatureVerifier;
-use MenuMania\\FreeCore\\Updater\\Contract\\MigrationBackupProvider;
-use MenuMania\\FreeCore\\Updater\\Contract\\PackageArchiveReader;
-use MenuMania\\FreeCore\\Updater\\Contract\\PackageArchiveSnapshot;
-use MenuMania\\FreeCore\\Updater\\Contract\\ReleaseHealthChecker;
-use MenuMania\\FreeCore\\Updater\\Contract\\WriteQuiescenceController;
-use MenuMania\\FreeCore\\Updater\\Infrastructure\\Filesystem\\FileMaintenanceGate;
-use MenuMania\\FreeCore\\Updater\\Infrastructure\\Filesystem\\FileReleaseManager;
-use MenuMania\\FreeCore\\Updater\\Infrastructure\\Filesystem\\FileUpdaterJournal;
-use MenuMania\\FreeCore\\Updater\\Infrastructure\\Filesystem\\FileUpdaterLock;
-use MenuMania\\FreeCore\\Updater\\PackageArchiveEntry;
-use MenuMania\\FreeCore\\Updater\\PackageArchiveValidator;
-use MenuMania\\FreeCore\\Updater\\SignedPackageManifestVerifier;
-use MenuMania\\FreeCore\\Updater\\UpdaterCoordinator;
-use PHPUnit\\Framework\\TestCase;
+use MenuMania\FreeCore\Contract\Clock;
+use MenuMania\FreeCore\Updater\Contract\DataSchemaVersionProvider;
+use MenuMania\FreeCore\Updater\Contract\ManifestSignatureVerifier;
+use MenuMania\FreeCore\Updater\Contract\MigrationBackupProvider;
+use MenuMania\FreeCore\Updater\Contract\PackageArchiveReader;
+use MenuMania\FreeCore\Updater\Contract\PackageArchiveSnapshot;
+use MenuMania\FreeCore\Updater\Contract\ReleaseHealthChecker;
+use MenuMania\FreeCore\Updater\Contract\WriteQuiescenceController;
+use MenuMania\FreeCore\Updater\Infrastructure\Filesystem\FileMaintenanceGate;
+use MenuMania\FreeCore\Updater\Infrastructure\Filesystem\FileReleaseManager;
+use MenuMania\FreeCore\Updater\Infrastructure\Filesystem\FileUpdaterJournal;
+use MenuMania\FreeCore\Updater\Infrastructure\Filesystem\FileUpdaterLock;
+use MenuMania\FreeCore\Updater\PackageArchiveEntry;
+use MenuMania\FreeCore\Updater\PackageArchiveValidator;
+use MenuMania\FreeCore\Updater\SignedPackageManifestVerifier;
+use MenuMania\FreeCore\Updater\UpdaterCoordinator;
+use PHPUnit\Framework\TestCase;
 
 final class FileUpdaterLifecycleTest extends TestCase
 {
@@ -42,9 +42,9 @@ final class FileUpdaterLifecycleTest extends TestCase
         if (!isset($this->root) || !is_dir($this->root)) {
             return;
         }
-        $iterator = new \\RecursiveIteratorIterator(
-            new \\RecursiveDirectoryIterator($this->root, \\FilesystemIterator::SKIP_DOTS),
-            \\RecursiveIteratorIterator::CHILD_FIRST
+        $iterator = new \RecursiveIteratorIterator(
+            new \RecursiveDirectoryIterator($this->root, \FilesystemIterator::SKIP_DOTS),
+            \RecursiveIteratorIterator::CHILD_FIRST
         );
         foreach ($iterator as $item) {
             if ($item->isDir() && !$item->isLink()) {
@@ -53,9 +53,9 @@ final class FileUpdaterLifecycleTest extends TestCase
                 @chmod($item->getPathname(), 0600);
             }
         }
-        $iterator = new \\RecursiveIteratorIterator(
-            new \\RecursiveDirectoryIterator($this->root, \\FilesystemIterator::SKIP_DOTS),
-            \\RecursiveIteratorIterator::CHILD_FIRST
+        $iterator = new \RecursiveIteratorIterator(
+            new \RecursiveDirectoryIterator($this->root, \FilesystemIterator::SKIP_DOTS),
+            \RecursiveIteratorIterator::CHILD_FIRST
         );
         foreach ($iterator as $item) {
             $item->isDir() && !$item->isLink()
@@ -115,7 +115,7 @@ final class FileUpdaterLifecycleTest extends TestCase
             public function open(string $localPackagePath): PackageArchiveSnapshot
             {
                 if ($localPackagePath !== '/local/package.zip') {
-                    throw new \\RuntimeException('Unexpected package path.');
+                    throw new \RuntimeException('Unexpected package path.');
                 }
                 return new class($this->contents, $this->digest) implements PackageArchiveSnapshot {
                     private string $contents;
@@ -134,11 +134,11 @@ final class FileUpdaterLifecycleTest extends TestCase
 
                     public function extractValidated(
                         string $stagingDirectory,
-                        \\MenuMania\\FreeCore\\Updater\\PackageManifest $manifest,
+                        \MenuMania\FreeCore\Updater\PackageManifest $manifest,
                         array $allowedPathPrefixes
                     ): void {
                         if ($manifest->files()[0]['sha256'] !== $this->digest || $allowedPathPrefixes !== ['app/']) {
-                            throw new \\RuntimeException('Unexpected signed extraction contract.');
+                            throw new \RuntimeException('Unexpected signed extraction contract.');
                         }
                         mkdir($stagingDirectory . '/app', 0700);
                         file_put_contents($stagingDirectory . '/app/bootstrap.php', $this->contents);
@@ -167,29 +167,29 @@ final class FileUpdaterLifecycleTest extends TestCase
             public function verifyVersions(array $expectedVersions): void
             {
                 if ($expectedVersions !== []) {
-                    throw new \\RuntimeException('No data resources are configured.');
+                    throw new \RuntimeException('No data resources are configured.');
                 }
             }
         };
         $backups = new class implements MigrationBackupProvider {
-            public function create(string $resource, int $schemaVersion): \\MenuMania\\FreeCore\\Updater\\MigrationBackupReference
+            public function create(string $resource, int $schemaVersion): \MenuMania\FreeCore\Updater\MigrationBackupReference
             {
-                throw new \\RuntimeException('No migration backup should be requested.');
+                throw new \RuntimeException('No migration backup should be requested.');
             }
 
-            public function verify(\\MenuMania\\FreeCore\\Updater\\MigrationBackupReference $backup): void
+            public function verify(\MenuMania\FreeCore\Updater\MigrationBackupReference $backup): void
             {
-                throw new \\RuntimeException('No migration backup should be verified.');
+                throw new \RuntimeException('No migration backup should be verified.');
             }
 
-            public function restore(\\MenuMania\\FreeCore\\Updater\\MigrationBackupReference $backup): void
+            public function restore(\MenuMania\FreeCore\Updater\MigrationBackupReference $backup): void
             {
-                throw new \\RuntimeException('No migration backup should be restored.');
+                throw new \RuntimeException('No migration backup should be restored.');
             }
 
-            public function verifyRestored(\\MenuMania\\FreeCore\\Updater\\MigrationBackupReference $backup): void
+            public function verifyRestored(\MenuMania\FreeCore\Updater\MigrationBackupReference $backup): void
             {
-                throw new \\RuntimeException('No migration backup should be checked.');
+                throw new \RuntimeException('No migration backup should be checked.');
             }
         };
         $health = new class($releases) implements ReleaseHealthChecker {
@@ -207,7 +207,7 @@ final class FileUpdaterLifecycleTest extends TestCase
                     || basename($releasePath) !== $expectedVersion
                     || !is_file($releasePath . '/app/bootstrap.php')
                 ) {
-                    throw new \\RuntimeException('The activated release failed its health check.');
+                    throw new \RuntimeException('The activated release failed its health check.');
                 }
             }
         };
