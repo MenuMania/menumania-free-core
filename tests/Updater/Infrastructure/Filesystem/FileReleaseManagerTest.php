@@ -121,6 +121,28 @@ final class FileReleaseManagerTest extends TestCase
         self::assertDirectoryExists($second);
     }
 
+    public function testDiscardsInactiveReleaseWithoutTouchingActiveRelease(): void
+    {
+        $active = $this->release('1.0.0');
+        $abandoned = $this->release('2.0.0');
+        $this->manager->activate($active);
+
+        $this->manager->discardInactiveRelease($abandoned);
+
+        self::assertSame($active, $this->manager->activeRelease());
+        self::assertDirectoryExists($active);
+        self::assertDirectoryDoesNotExist($abandoned);
+    }
+
+    public function testRefusesToDiscardActiveRelease(): void
+    {
+        $active = $this->release('1.0.0');
+        $this->manager->activate($active);
+
+        $this->expectException(UpdaterException::class);
+        $this->manager->discardInactiveRelease($active);
+    }
+
 
 
     public function testDiscardsPrivateStagingTreeWithoutFollowingLinks(): void
