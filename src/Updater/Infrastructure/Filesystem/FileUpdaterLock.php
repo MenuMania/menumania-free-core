@@ -30,6 +30,7 @@ final class FileUpdaterLock implements UpdaterLock
             || $real === false
             || (($stat['mode'] & 0700) !== 0700)
             || (($stat['mode'] & 0077) !== 0)
+            || (($stat['mode'] & 07000) !== 0)
         ) {
             throw new UpdaterException('The updater lock directory must be an existing private directory.');
         }
