@@ -1,6 +1,6 @@
 {
   "name": "menumania/free-core",
-  "description": "Independent clean-room domain contracts for MenuMania Free products",
+  "description": "The host-agnostic MenuMania Core platform with shared domain, application workflows, merchant and guest UI, and replaceable infrastructure adapters",
   "type": "library",
   "license": "AGPL-3.0-only",
   "require": {
