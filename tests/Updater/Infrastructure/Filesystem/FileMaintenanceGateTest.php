@@ -54,6 +54,17 @@ final class FileMaintenanceGateTest extends TestCase
         self::assertFalse($this->gate->isActive());
     }
 
+
+    public function testReenteringSameOperationIsIdempotentForCrashRecovery(): void
+    {
+        $this->gate->enter('same-update');
+        $this->gate->enter('same-update');
+
+        self::assertTrue($this->gate->isActive());
+        $this->gate->leave('same-update');
+        self::assertFalse($this->gate->isActive());
+    }
+
     public function testRefusesSecondEntryAndDoesNotReplaceCurrentOperation(): void
     {
         $this->gate->enter('first-update');
