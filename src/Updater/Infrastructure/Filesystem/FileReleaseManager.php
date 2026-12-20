@@ -225,7 +225,7 @@ final class FileReleaseManager implements ReleaseManager
             || is_link($directory)
             || (($stat['mode'] & 0222) !== 0)
             || (($stat['mode'] & 07000) !== 0)
-            || (($stat['mode'] & 0555) !== 0555)
+            || (($stat['mode'] & 0777) !== 0555)
         ) {
             throw new UpdaterException('A versioned release directory is not private and read-only.');
         }
@@ -255,7 +255,7 @@ final class FileReleaseManager implements ReleaseManager
                 || $child['nlink'] !== 1
                 || (($child['mode'] & 0222) !== 0)
                 || (($child['mode'] & 07000) !== 0)
-                || (($child['mode'] & 0444) !== 0444)
+                || (($child['mode'] & 0777) !== 0444)
             ) {
                 throw new UpdaterException('A versioned release file is not a private read-only regular file.');
             }
