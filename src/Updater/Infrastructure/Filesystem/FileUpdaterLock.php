@@ -72,6 +72,8 @@ final class FileUpdaterLock implements UpdaterLock
                 || (($pathStat['mode'] & 0170000) !== 0100000)
                 || $openedStat['dev'] !== $pathStat['dev']
                 || $openedStat['ino'] !== $pathStat['ino']
+                || $openedStat['nlink'] !== 1
+                || $pathStat['nlink'] !== 1
                 || is_link($this->lockPath)
             ) {
                 throw new UpdaterException('The updater lock file changed or has unsafe metadata.');
@@ -86,6 +88,7 @@ final class FileUpdaterLock implements UpdaterLock
                 || (($securedStat['mode'] & 0170000) !== 0100000)
                 || $securedStat['dev'] !== $openedStat['dev']
                 || $securedStat['ino'] !== $openedStat['ino']
+                || $securedStat['nlink'] !== 1
                 || is_link($this->lockPath)
                 || (($securedStat['mode'] & 0077) !== 0)
             ) {
