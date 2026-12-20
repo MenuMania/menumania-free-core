@@ -98,6 +98,17 @@ final class FileReleaseManagerTest extends TestCase
         self::assertFileExists($second . '/release.txt');
     }
 
+
+    public function testActiveReleaseRejectsTreeMadeWritableAfterActivation(): void
+    {
+        $release = $this->release('1.0.0');
+        $this->manager->activate($release);
+        chmod($release . '/release.txt', 0644);
+
+        $this->expectException(UpdaterException::class);
+        $this->manager->activeRelease();
+    }
+
     public function testRestoresPreviousReleaseBySwitchingPointerBack(): void
     {
         $first = $this->release('1.0.0');
