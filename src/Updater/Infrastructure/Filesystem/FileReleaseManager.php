@@ -83,6 +83,9 @@ final class FileReleaseManager implements ReleaseManager
     public function discardStagingDirectory(string $stagingDirectory): void
     {
         self::directoryStat($this->stagingRoot, true);
+        if (dirname($stagingDirectory) !== $this->stagingRoot) {
+            throw new UpdaterException('The staging cleanup path must be a canonical direct child of the staging root.');
+        }
         clearstatcache(true, $stagingDirectory);
         $stat = @lstat($stagingDirectory);
         if ($stat === false) {
