@@ -397,15 +397,7 @@ final class UpdaterCoordinator
      */
     private function discardInactiveTargetRelease(UpdaterJournalEntry $entry): void
     {
-        $targetRelease = $this->releaseManager->findRelease($entry->targetVersion());
-        if ($targetRelease === null) {
-            return;
-        }
-        if ($this->releaseManager->activeRelease() === $targetRelease) {
-            throw new UpdaterException('An early updater journal unexpectedly references the active target release.');
-        }
-
-        $this->releaseManager->discardInactiveRelease($targetRelease);
+        $this->releaseManager->discardInactiveRelease($entry->targetVersion());
         if ($this->releaseManager->findRelease($entry->targetVersion()) !== null) {
             throw new UpdaterException('The abandoned target release remains after cleanup.');
         }
