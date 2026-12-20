@@ -10,11 +10,11 @@ FileTicketRepository یک پیاده‌سازی محلی و اختیاری از 
 
 میزبان باید پوشه را پیش از ساخت adapter ایجاد کند. پوشه باید writable برای فرایند برنامه، خصوصی و خارج از web root باشد:
 
-\`\`\`php
+~~~php
 $ticketRepository = new FileTicketRepository(
     '/var/lib/menumania/private-tickets'
 );
-\`\`\`
+~~~
 
 adapter پوشه را ایجاد نمی‌کند. میزبان مسئول مالکیت سیستم‌عامل، مجوزهای پوشه، احراز هویت، authorization و محدودسازی دسترسی به context مجاز است.
 
