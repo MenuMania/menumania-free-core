@@ -309,7 +309,8 @@ final class ZipPackageArchiveSnapshot implements PackageArchiveSnapshot
             throw new UpdaterException('A new release file could not be created safely.');
         }
 
-        $success = false;
+        $failure = null;
+        $cleanupFailed = false;
         try {
             if (!@chmod($target, 0600)) {
                 throw new UpdaterException('A release file could not be assigned private permissions.');
@@ -391,8 +392,8 @@ final class ZipPackageArchiveSnapshot implements PackageArchiveSnapshot
             ) {
                 throw new UpdaterException('A staged package file changed after it was written.');
             }
-
-            $success = true;
+        } catch (Throwable $exception) {
+            $failure = $exception;
         } finally {
             if (is_resource($input)) {
                 fclose($input);
@@ -400,9 +401,24 @@ final class ZipPackageArchiveSnapshot implements PackageArchiveSnapshot
             if (is_resource($output)) {
                 fclose($output);
             }
-            if (!$success && (file_exists($target) || is_link($target)) && !@unlink($target)) {
-                throw new UpdaterException('A failed staged package file could not be safely removed.');
+            if (
+                $failure !== null
+                && (file_exists($target) || is_link($target))
+                && !@unlink($target)
+            ) {
+                $cleanupFailed = true;
             }
+        }
+
+        if ($cleanupFailed) {
+            throw new UpdaterException(
+                'A failed staged package file could not be safely removed.',
+                0,
+                $failure
+            );
+        }
+        if ($failure !== null) {
+            throw $failure;
         }
     }
 
