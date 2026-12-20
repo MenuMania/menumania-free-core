@@ -198,3 +198,14 @@ Updater عمومی به DB یا filesystem خاص وابسته نمی‌شود. 
 - فقط همان operation ID می‌تواند marker را پاک کند؛ marker stale یا خراب خودکار پاک نمی‌شود. پس از crash، میزبان باید ابتدا recovery را انجام دهد و سپس gate را با کنترل عملیاتی باز کند.
 - این adapter فقط state marker را ثبت و گزارش می‌کند؛ خودش درخواست HTTP یا writeهای application را متوقف نمی‌کند. Host request/middleware layer باید `isActive()` را بررسی کند و در حالت maintenance، writeهای guest/merchant و processهای ناسازگار را رد کند.
 - `enter` و `leave` باید زیر global `UpdaterLock` اجرا شوند. این marker به‌تنهایی journal یا recovery transaction نیست.
+
+
+## ۱۴. Journal پایدار updater (برش فعلی)
+
+- قرارداد `UpdaterJournal` عملیات `begin`، `update`، `current` و `clear` را تعریف می‌کند.
+- `UpdaterJournalEntry` شناسهٔ عملیات، نسخهٔ مبدأ/مقصد، phase، زمان شروع/آخرین تغییر، step جاری و backup referenceهای کامل را نگه می‌دارد.
+- phaseها و transitionهای مجاز محدود و صریح‌اند: `created`، `preflighted`، `backed_up`، `migrating`، `migrated`، `activated`، `verified`، `completed`، `aborted`، `recovering`، `rolled_back` و `recovery_failed`.
+- backup referenceها شامل فقط شناسهٔ opaque، resource، schema version و SHA-256 هستند؛ مسیر، URL، secret، config یا دادهٔ کاربر در journal ذخیره نمی‌شود. referenceهای قبلی قابل حذف، جابه‌جایی یا تغییر نیستند.
+- `FileUpdaterJournal` JSON محدود را در control directory خصوصی با فایل 0600 می‌نویسد؛ نوشتن از temp file و rename اتمیک در همان directory انجام می‌شود. خواندن، schema، نوع، size، hash/reference metadata و timestamp را fail-closed بررسی می‌کند.
+- journal خراب یا ناشناخته خودکار پاک/بازنویسی نمی‌شود. فقط phaseهای terminal مانند `completed`، `aborted` و `rolled_back` با operation ID مطابق قابل clear هستند؛ `recovery_failed` باقی می‌ماند تا recovery دستی/کنترل‌شده.
+- همهٔ mutationها باید زیر `UpdaterLock` اجرا شوند. این برش فقط storage/state machine را فراهم می‌کند؛ orchestration واقعی، اجرای migration، backup/restore، activation و recovery هنوز به هم متصل نشده‌اند.
