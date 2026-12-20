@@ -6,6 +6,7 @@ namespace MenuMania\FreeCore\Application;
 
 use MenuMania\FreeCore\Contract\IdGenerator;
 use MenuMania\FreeCore\Contract\MenuRepository;
+use MenuMania\FreeCore\Contract\MenuRepositorySnapshot;
 use MenuMania\FreeCore\Domain\Category;
 use MenuMania\FreeCore\Domain\DomainValidationException;
 use MenuMania\FreeCore\Domain\Menu;
@@ -30,7 +31,8 @@ final class MenuManagement
 
     public function addCategory(string $menuId, string $title): Category
     {
-        $menu = $this->loadMenu($menuId);
+        $snapshot = $this->loadMenuSnapshot($menuId);
+        $menu = $snapshot->menu();
         $category = new Category(
             $this->ids->generate(),
             $menuId,
@@ -38,34 +40,37 @@ final class MenuManagement
             $this->nextCategorySortOrder($menu)
         );
 
-        $this->menus->save($menu->withCategory($category));
+        $this->menus->save($menu->withCategory($category), $snapshot->revision());
 
         return $category;
     }
 
     public function renameCategory(string $menuId, string $categoryId, string $title): Category
     {
-        $menu = $this->loadMenu($menuId);
+        $snapshot = $this->loadMenuSnapshot($menuId);
+        $menu = $snapshot->menu();
         $category = $this->findCategory($menu, $categoryId)->withTitle($title);
-        $this->menus->save($menu->replaceCategory($category));
+        $this->menus->save($menu->replaceCategory($category), $snapshot->revision());
 
         return $category;
     }
 
     public function deactivateCategory(string $menuId, string $categoryId): Category
     {
-        $menu = $this->loadMenu($menuId);
+        $snapshot = $this->loadMenuSnapshot($menuId);
+        $menu = $snapshot->menu();
         $category = $this->findCategory($menu, $categoryId)->withActiveStatus(false);
-        $this->menus->save($menu->replaceCategory($category));
+        $this->menus->save($menu->replaceCategory($category), $snapshot->revision());
 
         return $category;
     }
 
     public function activateCategory(string $menuId, string $categoryId): Category
     {
-        $menu = $this->loadMenu($menuId);
+        $snapshot = $this->loadMenuSnapshot($menuId);
+        $menu = $snapshot->menu();
         $category = $this->findCategoryIncludingInactive($menu, $categoryId)->withActiveStatus(true);
-        $this->menus->save($menu->replaceCategory($category));
+        $this->menus->save($menu->replaceCategory($category), $snapshot->revision());
 
         return $category;
     }
@@ -79,7 +84,8 @@ final class MenuManagement
         bool $available = true,
         ?string $mediaReference = null
     ): MenuItem {
-        $menu = $this->loadMenu($menuId);
+        $snapshot = $this->loadMenuSnapshot($menuId);
+        $menu = $snapshot->menu();
         $this->findCategory($menu, $categoryId);
 
         $item = new MenuItem(
@@ -93,7 +99,7 @@ final class MenuManagement
             $mediaReference
         );
 
-        $this->menus->save($menu->withItem($item));
+        $this->menus->save($menu->withItem($item), $snapshot->revision());
 
         return $item;
     }
@@ -107,7 +113,8 @@ final class MenuManagement
         bool $available,
         ?string $mediaReference
     ): MenuItem {
-        $menu = $this->loadMenu($menuId);
+        $snapshot = $this->loadMenuSnapshot($menuId);
+        $menu = $snapshot->menu();
         $existing = $this->findMenuItem($menu, $itemId);
         $updated = $existing
             ->withTitle($title)
@@ -116,14 +123,15 @@ final class MenuManagement
             ->withAvailability($available)
             ->withMediaReference($mediaReference);
 
-        $this->menus->save($menu->replaceItem($updated));
+        $this->menus->save($menu->replaceItem($updated), $snapshot->revision());
 
         return $updated;
     }
 
     public function moveMenuItem(string $menuId, string $itemId, string $destinationCategoryId): MenuItem
     {
-        $menu = $this->loadMenu($menuId);
+        $snapshot = $this->loadMenuSnapshot($menuId);
+        $menu = $snapshot->menu();
         $this->findCategory($menu, $destinationCategoryId);
         $item = $this->findMenuItem($menu, $itemId);
 
@@ -135,39 +143,41 @@ final class MenuManagement
             ->withCategoryId($destinationCategoryId)
             ->withSortOrder($this->nextItemSortOrder($menu, $destinationCategoryId));
 
-        $this->menus->save($menu->replaceItem($moved));
+        $this->menus->save($menu->replaceItem($moved), $snapshot->revision());
 
         return $moved;
     }
 
     public function deactivateMenuItem(string $menuId, string $itemId): MenuItem
     {
-        $menu = $this->loadMenu($menuId);
+        $snapshot = $this->loadMenuSnapshot($menuId);
+        $menu = $snapshot->menu();
         $item = $this->findMenuItem($menu, $itemId)->withActiveStatus(false);
-        $this->menus->save($menu->replaceItem($item));
+        $this->menus->save($menu->replaceItem($item), $snapshot->revision());
 
         return $item;
     }
 
     public function activateMenuItem(string $menuId, string $itemId): MenuItem
     {
-        $menu = $this->loadMenu($menuId);
+        $snapshot = $this->loadMenuSnapshot($menuId);
+        $menu = $snapshot->menu();
         $item = $this->findMenuItemIncludingInactive($menu, $itemId);
         $this->findCategory($menu, $item->categoryId());
         $activated = $item->withActiveStatus(true);
-        $this->menus->save($menu->replaceItem($activated));
+        $this->menus->save($menu->replaceItem($activated), $snapshot->revision());
 
         return $activated;
     }
 
-    private function loadMenu(string $menuId): Menu
+    private function loadMenuSnapshot(string $menuId): MenuRepositorySnapshot
     {
-        $menu = $this->menus->findById($menuId);
-        if ($menu === null) {
+        $snapshot = $this->menus->findSnapshotById($menuId);
+        if ($snapshot === null) {
             throw new MenuNotFoundException($menuId);
         }
 
-        return $menu;
+        return $snapshot;
     }
 
     private function findCategory(Menu $menu, string $categoryId): Category

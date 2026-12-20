@@ -49,7 +49,8 @@ final class FileMenuBackupManager
      */
     public function createBackup(string $menuId): string
     {
-        $menu = $this->menus->findById($menuId);
+        $snapshot = $this->menus->findSnapshotById($menuId);
+        $menu = $snapshot === null ? null : $snapshot->menu();
         if ($menu === null) {
             throw new FileMenuBackupException('The requested menu does not exist.');
         }
@@ -139,7 +140,8 @@ final class FileMenuBackupManager
     public function restore(string $backupId): void
     {
         [$menu] = $this->readBackup($backupId);
-        $this->menus->save($menu);
+        $current = $this->menus->findSnapshotById($menu->id());
+        $this->menus->save($menu, $current === null ? null : $current->revision());
     }
 
     /**

@@ -9,22 +9,23 @@ use MenuMania\FreeCore\Domain\Menu;
 /**
  * Persistence boundary for a complete Menu aggregate.
  *
- * Implementations must persist the menu, its categories and its items as one
- * consistent aggregate operation. A failed save must not leave a partially
- * updated aggregate visible to subsequent reads.
- *
- * Tenant scoping and authorization belong to the consuming application's
- * adapter boundary; implementations must enforce the caller's tenant context
- * on every read and write. The Core itself has no tenant or database dependency.
- *
- * This contract intentionally exposes no permanent-delete operation. Domain
- * records are deactivated through immutable state changes and retained.
+ * Every mutation must use the revision observed with the aggregate. Implementations
+ * compare and replace atomically; null expectedRevision means create-only.
+ * Tenant scoping and authorization remain the consuming host's responsibility.
  */
 interface MenuRepository
 {
     /** Return the complete aggregate, or null when it does not exist. */
     public function findById(string $menuId): ?Menu;
 
-    /** Atomically create or replace the complete aggregate. */
-    public function save(Menu $menu): void;
+    /** Return the aggregate and the positive persistence revision observed atomically. */
+    public function findSnapshotById(string $menuId): ?MenuRepositorySnapshot;
+
+    /**
+     * Create only when expectedRevision is null; otherwise replace only when the
+     * current revision equals expectedRevision. Return the new positive revision.
+     *
+     * @throws MenuConcurrencyException when create/update is stale or conflicts.
+     */
+    public function save(Menu $menu, ?int $expectedRevision): int;
 }

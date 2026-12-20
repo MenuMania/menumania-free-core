@@ -34,7 +34,7 @@ final class FileBackedMenuLifecycleTest extends TestCase
     {
         $menuId = 'menu:integration';
         $repository = new FileMenuRepository($this->menuDirectory);
-        $repository->save(new Menu($menuId, 'کافهٔ آزمایشی'));
+        $repository->save(new Menu($menuId, 'کافهٔ آزمایشی'), null);
 
         $management = new MenuManagement($repository, new IntegrationSequenceIdGenerator());
         $category = $management->addCategory($menuId, 'نوشیدنی‌ها');

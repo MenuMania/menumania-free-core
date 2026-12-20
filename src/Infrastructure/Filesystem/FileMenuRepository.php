@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace MenuMania\FreeCore\Infrastructure\Filesystem;
 
 use JsonException;
+use MenuMania\FreeCore\Contract\MenuConcurrencyException;
 use MenuMania\FreeCore\Contract\MenuRepository;
+use MenuMania\FreeCore\Contract\MenuRepositorySnapshot;
 use MenuMania\FreeCore\Domain\Category;
 use MenuMania\FreeCore\Domain\Menu;
 use MenuMania\FreeCore\Domain\MenuItem;
@@ -39,6 +41,12 @@ final class FileMenuRepository implements MenuRepository
 
     public function findById(string $menuId): ?Menu
     {
+        $snapshot = $this->findSnapshotById($menuId);
+        return $snapshot === null ? null : $snapshot->menu();
+    }
+
+    public function findSnapshotById(string $menuId): ?MenuRepositorySnapshot
+    {
         $menuId = trim($menuId);
         if ($menuId === '') {
             throw new FileMenuRepositoryException('A menu identifier is required.');
@@ -51,7 +59,7 @@ final class FileMenuRepository implements MenuRepository
             }
 
             $path = $this->dataPath($menuId);
-            if (!file_exists($path) && !is_link($path)) {
+            if (@lstat($path) === false) {
                 return null;
             }
 
@@ -62,8 +70,12 @@ final class FileMenuRepository implements MenuRepository
         }
     }
 
-    public function save(Menu $menu): void
+    public function save(Menu $menu, ?int $expectedRevision): int
     {
+        if ($expectedRevision !== null && $expectedRevision < 1) {
+            throw new MenuConcurrencyException();
+        }
+
         $menuId = $menu->id();
         $lock = $this->openLock($menuId);
         $temporaryPath = null;
@@ -77,15 +89,31 @@ final class FileMenuRepository implements MenuRepository
             if (is_link($targetPath)) {
                 throw new FileMenuRepositoryException('The existing menu data file is unsafe.');
             }
-            if (file_exists($targetPath)) {
-                // Refuse to silently replace corrupt or incompatible data.
-                $this->readStoredMenu($targetPath, $menuId);
+            $targetExists = @lstat($targetPath) !== false;
+
+            if ($expectedRevision === null) {
+                if ($targetExists) {
+                    throw new MenuConcurrencyException();
+                }
+                $nextRevision = 1;
+            } else {
+                if (!$targetExists) {
+                    throw new MenuConcurrencyException();
+                }
+
+                // Compare and replace while holding the same per-menu exclusive lock.
+                $current = $this->readStoredMenu($targetPath, $menuId);
+                if ($current->revision() !== $expectedRevision || $expectedRevision === PHP_INT_MAX) {
+                    throw new MenuConcurrencyException();
+                }
+                $nextRevision = $expectedRevision + 1;
             }
 
             try {
                 $payload = json_encode(
                     [
-                        'schema_version' => 1,
+                        'schema_version' => 2,
+                        'revision' => $nextRevision,
                         'menu' => $this->encodeMenu($menu),
                     ],
                     JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT
@@ -114,9 +142,7 @@ final class FileMenuRepository implements MenuRepository
                 fclose($stream);
             }
 
-            // The temporary file is in the same directory, so rename is atomic
-            // on the target filesystem. This guarantees atomic visibility, not
-            // power-loss durability (fsync is intentionally not claimed).
+            // Same-directory rename gives atomic visibility, not power-loss durability.
             if (!@rename($temporaryPath, $targetPath)) {
                 throw new FileMenuRepositoryException('The menu data could not be committed.');
             }
@@ -128,6 +154,8 @@ final class FileMenuRepository implements MenuRepository
             flock($lock, LOCK_UN);
             fclose($lock);
         }
+
+        return $nextRevision;
     }
 
     /**
@@ -170,7 +198,7 @@ final class FileMenuRepository implements MenuRepository
         ];
     }
 
-    private function readStoredMenu(string $path, string $expectedId): Menu
+    private function readStoredMenu(string $path, string $expectedId): MenuRepositorySnapshot
     {
         if (is_link($path) || !is_file($path)) {
             throw new FileMenuRepositoryException('The stored menu data file is unsafe or invalid.');
@@ -204,8 +232,20 @@ final class FileMenuRepository implements MenuRepository
 
         try {
             $document = json_decode($contents, true, 512, JSON_THROW_ON_ERROR);
-            $this->assertExactKeys($document, ['schema_version', 'menu']);
-            if ($document['schema_version'] !== 1) {
+            if (!is_array($document) || !isset($document['schema_version'])) {
+                throw new FileMenuRepositoryException('The stored menu structure is invalid.');
+            }
+            if ($document['schema_version'] === 1) {
+                $this->assertExactKeys($document, ['schema_version', 'menu']);
+                // Existing schema-v1 menus predate revisions and begin at revision 1.
+                $revision = 1;
+            } elseif ($document['schema_version'] === 2) {
+                $this->assertExactKeys($document, ['schema_version', 'revision', 'menu']);
+                if (!is_int($document['revision']) || $document['revision'] < 1) {
+                    throw new FileMenuRepositoryException('The stored menu revision is invalid.');
+                }
+                $revision = $document['revision'];
+            } else {
                 throw new FileMenuRepositoryException('The stored menu schema version is unsupported.');
             }
 
@@ -263,12 +303,15 @@ final class FileMenuRepository implements MenuRepository
                 );
             }
 
-            return new Menu(
-                $id,
-                $this->stringValue($data['title']),
-                $this->booleanValue($data['active']),
-                $categories,
-                $items
+            return new MenuRepositorySnapshot(
+                new Menu(
+                    $id,
+                    $this->stringValue($data['title']),
+                    $this->booleanValue($data['active']),
+                    $categories,
+                    $items
+                ),
+                $revision
             );
         } catch (FileMenuRepositoryException $exception) {
             throw $exception;
