@@ -110,6 +110,19 @@ final class FileReleaseManagerTest extends TestCase
         $this->manager->activate($outside);
     }
 
+
+    public function testRejectsActivePointerThatEscapesReleaseRoot(): void
+    {
+        $outside = $this->root . '/outside';
+        mkdir($outside, 0700);
+        if (!@symlink($outside, $this->pointers . '/current')) {
+            self::markTestSkipped('Symlinks are not available in this test environment.');
+        }
+
+        $this->expectException(UpdaterException::class);
+        $this->manager->activeRelease();
+    }
+
     public function testRejectsExistingNonSymlinkActivePointer(): void
     {
         file_put_contents($this->pointers . '/current', 'not a symlink');
