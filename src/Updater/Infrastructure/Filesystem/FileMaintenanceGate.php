@@ -52,6 +52,7 @@ final class FileMaintenanceGate implements MaintenanceGate
         if ($existingState !== null) {
             if (hash_equals($existingState['operation_id'], $operationId)) {
                 $this->quiescence->blockAndDrain();
+                $this->verifyEnteredMarker($operationId);
                 return;
             }
             throw new UpdaterException('Maintenance is already active for another updater operation.');
@@ -135,6 +136,10 @@ final class FileMaintenanceGate implements MaintenanceGate
         // Keep the persistent marker in place while the host barrier resumes;
         // request middleware must still reject writes until the marker is removed.
         $this->quiescence->resume();
+        $latestState = $this->readState();
+        if ($latestState === null || !hash_equals($latestState['operation_id'], $operationId)) {
+            throw new UpdaterException('The maintenance marker changed while leaving maintenance.');
+        }
         if (!@unlink($this->markerPath)) {
             throw new UpdaterException('The maintenance marker could not be removed.');
         }
