@@ -50,8 +50,13 @@ final class ZipPackageArchiveSnapshot implements PackageArchiveSnapshot
                 throw new UpdaterException('The ZIP archive contains unreadable entry metadata.');
             }
             $rawName = $stat['name'];
-            if (!is_string($rawName) || $rawName === '' || strlen($rawName) > 241) {
-                throw new UpdaterException('The ZIP archive contains an invalid entry name.');
+            if (
+                !is_string($rawName)
+                || $rawName === ''
+                || strlen($rawName) > 241
+                || preg_match('/\\/{2,}$/D', $rawName) === 1
+            ) {
+                throw new UpdaterException('The ZIP archive contains an invalid or ambiguous entry name.');
             }
 
             $isDirectory = substr($rawName, -1) === '/';
