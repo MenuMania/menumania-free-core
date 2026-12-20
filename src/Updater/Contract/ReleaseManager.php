@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace MenuMania\FreeCore\Updater\Contract;
 
 /**
- * Host boundary for immutable release directories and atomic active-pointer changes.
+ * Host boundary for versioned release directories and atomic active-pointer changes.
  *
  * The caller must hold the deployment-wide updater lock around every mutation.
  * Implementations must fail closed when the filesystem cannot provide the
