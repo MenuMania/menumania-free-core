@@ -67,6 +67,11 @@
 - [نقشهٔ معماری محصول](https://github.com/MenuMania/menumania-free-core/issues/16)
 - [بازبینی یکپارچهٔ Core](https://github.com/MenuMania/menumania-free-core/issues/40)
 
+## نسخه‌گذاری و تغییرات
+
+- [سیاست نسخه‌گذاری و سازگاری Core](docs/VERSIONING-fa.md)
+- [تاریخچهٔ تغییرات](CHANGELOG.md)
+
 ## روند توسعه
 
 هر تغییر از طریق Issue، feature branch و PR انجام می‌شود. محصولات مصرف‌کننده باید نسخهٔ ثابت و نسخه‌گذاری‌شدهٔ Core را استفاده کنند. انتشار، استقرار، هزینه و تغییر visibility نیازمند تأیید جداگانهٔ مالک است.
