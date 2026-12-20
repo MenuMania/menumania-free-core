@@ -102,7 +102,7 @@ Migration معکوس خودکار فرض نمی‌شود. اگر تغییر وا
 - قراردادهای `PackageArchiveReader` و `PackageArchiveSnapshot` مرز بازکردن package محلی و snapshot immutable را تعریف می‌کنند. همان snapshot باید برای enumerate و extract استفاده شود؛ extraction باید hash/size را حین نوشتن دوباره بررسی کند و فقط داخل staging خصوصی بنویسد.
 - پیاده‌سازی فعلی این قراردادها در `ZipPackageArchiveReader` و `ZipPackageArchiveSnapshot` است؛ محدودیت‌ها و رفتار ZIP در بخش ۱۰ آمده است.
 
-- Reader واقعی ZIP metadata را از snapshot خصوصی immutable استخراج می‌کند و همان snapshot را برای extraction به‌کار می‌برد. این مرحله هنوز release activation یا اجرای کامل updater را فراهم نمی‌کند.
+- Reader واقعی ZIP metadata را از snapshot خصوصی immutable استخراج می‌کند و همان snapshot را برای extraction به‌کار می‌برد. این adapter به‌تنهایی release activation یا migration را اجرا نمی‌کند؛ اتصال آن به flow در `UpdaterCoordinator` انجام می‌شود.
 
 ## 6. پروتکل تراکنشی ارتقا
 
@@ -148,7 +148,7 @@ Updater عمومی به DB یا filesystem خاص وابسته نمی‌شود. 
 
 ## 9. محدوده و خارج از محدوده
 
-در این مرحله طراحی/پیاده‌سازی contract و ابزار قابل‌آزمون انجام می‌شود. موارد زیر خارج از محدوده‌اند مگر با Issue و تأیید جداگانه:
+Core اکنون primitiveهای قابل‌آزمون و `UpdaterCoordinator` برای flow امضاشده، migration، backup/restore orchestration و recovery را فراهم می‌کند. موارد زیر همچنان خارج از محدوده‌اند مگر با Issue و تأیید جداگانه:
 - انتشار package یا update server و downloader شبکه‌ای؛
 - نگهداری/چرخش کلید خصوصی یا عملیات signing در CI؛
 - migration روی دادهٔ واقعی یا deployment؛
@@ -174,7 +174,7 @@ Updater عمومی به DB یا filesystem خاص وابسته نمی‌شود. 
 - Snapshot با `close()` بسته و فایل موقت خصوصی حذف می‌شود. caller باید در تمام مسیرها، از جمله exception، `close()` را در `finally` فراخوانی کند.
 - CI برای PHP 8.0 تا 8.3 و job پوشش، ext-zip را نصب می‌کند تا تست adapter واقعاً اجرا شود.
 
-این adapter هنوز release installer، pointer switch، migration executor، journal، maintenance/quiescence یا rollback هماهنگ نیست. وجود ZIP Reader به‌تنهایی مجوز نصب یا به‌روزرسانی واقعی ایجاد نمی‌کند.
+ZIP reader به‌تنهایی release installer، pointer switch یا migration را انجام نمی‌دهد؛ این flow در `UpdaterCoordinator` با adapterهای تزریقی هماهنگ می‌شود. وجود این flow مجوز deployment واقعی یا استفاده بدون host adapters را ایجاد نمی‌کند.
 
 
 ## ۱۱. مدیریت release و pointer فایل‌محور (برش فعلی)
@@ -186,8 +186,8 @@ Updater عمومی به DB یا filesystem خاص وابسته نمی‌شود. 
 - فعال‌سازی با ساخت symlink موقت در همان parent directory و `rename()` آن روی pointer انجام می‌شود؛ سپس target واقعی دوباره بررسی می‌شود. نبود symlink/rename semantics لازم یا شکست verification باعث خطا می‌شود.
 - release قبلی حذف نمی‌شود؛ بازگرداندن pointer به release قبلی همان primitive `activate()` است، اما این کار به‌تنهایی recovery داده نیست.
 - این manager پس از promotion، permission داخلی فایل‌ها را به حالت read-only تبدیل نمی‌کند؛ profile میزبان باید مالکیت و permission نهایی release را طوری تنظیم کند که release در زمان اجرا writable نباشد. این برش فقط staging root و مسیر pointer را کنترل می‌کند.
-- caller موظف است تمام mutationها را زیر global updater lock اجرا کند. خود lock، journal، maintenance gate، backup/restore و orchestration در این برش وجود ندارند.
-- این primitiveها هنوز در یک flow کامل با ZIP extraction و Migration یکپارچه نشده‌اند. تست‌ها فقط رفتار محلی manager را پوشش می‌دهند؛ durability در قطع برق یا deployment واقعی ادعا نمی‌شود.
+- caller موظف است تمام mutationها را زیر global updater lock اجرا کند. `FileUpdaterLock`، `MaintenanceGate`، journal و `UpdaterCoordinator` اکنون در Core وجود دارند.
+- `FileReleaseManager` primitiveهای release را فراهم می‌کند و coordinator آن‌ها را با ZIP extraction، migration و rollback هماهنگ می‌کند. تست‌های محلی و coordinator با fake host adapters هستند؛ durability در قطع برق یا deployment واقعی ادعا نمی‌شود.
 
 
 ## ۱۲. قفل سراسری فایل‌محور (برش فعلی)
@@ -198,7 +198,7 @@ Updater عمومی به DB یا filesystem خاص وابسته نمی‌شود. 
 - هویت inode فایل بازشده با مسیر روی دیسک تطبیق داده می‌شود؛ فایل lock پس از release حذف نمی‌شود، چون unlink کردن فایل flock می‌تواند processها را روی inodeهای متفاوت تقسیم کند.
 - handle تا `release()` یا پایان عمر object باز می‌ماند؛ `release()` در حالت آزاد idempotent است. همهٔ عملیات mutation updater باید همین lock identity را رعایت کنند.
 - این قفل advisory است؛ هر process دیگری که release/data را تغییر می‌دهد باید همین پروتکل را رعایت کند. تضمین flock روی filesystemهای شبکه‌ای بدون preflight مستقل فرض نمی‌شود.
-- maintenance/quiescence gate، journal پایدار، backup/restore orchestration و migration transaction هنوز وجود ندارند.
+- `MaintenanceGate` با `WriteQuiescenceController`، `UpdaterJournal` و `UpdaterCoordinator` در Core پیاده شده‌اند؛ host باید quiescence و backup/data adapters واقعی را فراهم کند.
 
 
 ## ۱۳. MaintenanceGate فایل‌محور (برش فعلی)
@@ -220,7 +220,7 @@ Updater عمومی به DB یا filesystem خاص وابسته نمی‌شود. 
 - `FileUpdaterJournal` JSON محدود را در control directory خصوصی با فایل 0600 می‌نویسد؛ نوشتن از temp file و rename اتمیک در همان directory انجام می‌شود. خواندن، schema، نوع، size، hash/reference metadata و timestamp را fail-closed بررسی می‌کند.
 - این پیاده‌سازی `fflush` و rename را به‌کار می‌برد اما `fsync`/directory fsync ندارد؛ بنابراین atomicity در سطح عملیات فایل و بازیابی پس از crash پردازشی هدف است، نه تضمین durability در قطع برق یا خرابی ناگهانی storage.
 - journal خراب یا ناشناخته خودکار پاک/بازنویسی نمی‌شود. فقط phaseهای terminal مانند `completed`، `aborted` و `rolled_back` با operation ID مطابق قابل clear هستند؛ `recovery_failed` باقی می‌ماند تا recovery دستی/کنترل‌شده.
-- همهٔ mutationها باید زیر `UpdaterLock` اجرا شوند. این برش فقط storage/state machine را فراهم می‌کند؛ orchestration واقعی، اجرای migration، backup/restore، activation و recovery هنوز به هم متصل نشده‌اند.
+- همهٔ mutationها باید زیر `UpdaterLock` اجرا شوند. `UpdaterCoordinator` اکنون journal را به migration، backup/restore، activation و recovery متصل می‌کند؛ adapterهای واقعی میزبان همچنان لازم‌اند.
 
 
 ## ۱۵. UpdaterCoordinator و جریان یکپارچه (برش فعلی)
