@@ -150,9 +150,40 @@ final class UpdaterCoordinatorTest extends TestCase
         self::assertSame('/releases/2.0.0', $result);
         self::assertSame(['menu' => 2], $this->versions->versions);
         self::assertSame(1, $this->backups->createCount);
-        self::assertSame(1, $migration->preflightCount);
+        self::assertSame(2, $migration->preflightCount);
         self::assertSame(1, $migration->applyCount);
         self::assertSame(1, $migration->verifyCount);
+        self::assertFalse($this->gate->isActive());
+        self::assertNull($this->journal->current());
+    }
+
+
+    public function testMigrationPreflightIsRepeatedAfterWritesAreQuiesced(): void
+    {
+        $migration = new FakeMigrationForUpdater(
+            new MigrationStep('menu-1-2', 'menu', 1, 2, 1024),
+            $this->versions,
+            false,
+            2
+        );
+
+        try {
+            $this->coordinator()->update(
+                '/local/package.zip',
+                $this->manifestJson(true),
+                'valid',
+                [$migration]
+            );
+            self::fail('A failed quiescent preflight must stop before backup and mutation.');
+        } catch (UpdaterException $exception) {
+            self::assertStringContainsString('preflight', strtolower($exception->getMessage()));
+        }
+
+        self::assertSame(2, $migration->preflightCount);
+        self::assertSame(0, $this->backups->createCount);
+        self::assertSame(0, $migration->applyCount);
+        self::assertSame(['menu' => 1], $this->versions->versions);
+        self::assertSame('/releases/1.0.0', $this->releases->activeRelease());
         self::assertFalse($this->gate->isActive());
         self::assertNull($this->journal->current());
     }
@@ -611,6 +642,7 @@ final class FakeMigrationForUpdater implements Migration
     private MigrationStep $migrationStep;
     private FakeDataSchemaVersionsForUpdater $versions;
     private bool $failAfterApply;
+    private ?int $failPreflightAt;
     public int $preflightCount = 0;
     public int $applyCount = 0;
     public int $verifyCount = 0;
@@ -618,11 +650,13 @@ final class FakeMigrationForUpdater implements Migration
     public function __construct(
         MigrationStep $migrationStep,
         FakeDataSchemaVersionsForUpdater $versions,
-        bool $failAfterApply = false
+        bool $failAfterApply = false,
+        ?int $failPreflightAt = null
     ) {
         $this->migrationStep = $migrationStep;
         $this->versions = $versions;
         $this->failAfterApply = $failAfterApply;
+        $this->failPreflightAt = $failPreflightAt;
     }
 
     public function step(): MigrationStep
@@ -633,6 +667,9 @@ final class FakeMigrationForUpdater implements Migration
     public function preflight(): void
     {
         $this->preflightCount++;
+        if ($this->failPreflightAt === $this->preflightCount) {
+            throw new UpdaterException('Simulated migration preflight failure.');
+        }
     }
 
     public function apply(): void
