@@ -437,7 +437,15 @@ final class FileTicketRepository implements TicketRepository
     private function openLock(string $ticketId)
     {
         $path = $this->directoryPath(hash('sha256', $ticketId) . '.lock');
-        if (is_link($path)) {
+        clearstatcache(true, $path);
+        $existingStat = @lstat($path);
+        if (
+            is_link($path)
+            || ($existingStat !== false && (
+                (($existingStat['mode'] & 0170000) !== 0100000)
+                || $existingStat['nlink'] !== 1
+            ))
+        ) {
             throw new FileTicketRepositoryException('The ticket lock file is unsafe.');
         }
 
