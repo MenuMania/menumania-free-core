@@ -228,8 +228,9 @@ final class FileMediaStorage implements MediaStorage
             ) {
                 throw new FileMediaStorageException('The media object is unsafe or invalid.');
             }
-            if (!@unlink($path))
+            if (!@unlink($path)) {
                 throw new FileMediaStorageException('The media object could not be deleted.');
+            }
             }
         } finally {
             flock($lock, LOCK_UN);
