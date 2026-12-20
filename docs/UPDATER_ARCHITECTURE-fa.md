@@ -81,7 +81,7 @@ Migration معکوس خودکار فرض نمی‌شود. اگر تغییر وا
 - `MigrationPlan` نسخهٔ مبدأ و مقصد هر resource را می‌گیرد و فقط وقتی ساخته می‌شود که زنجیرهٔ هر resource از نسخهٔ فعلی شروع شود، بدون gap و تکرار شناسه پیش برود و دقیقاً به نسخهٔ مقصد برسد.
 - resource خارج از inventory اعلام‌شده، step خارج از ترتیب، target ناقص، version عقب‌گرد و metadata نامعتبر رد می‌شود.
 - ترتیب stepها بخشی از ورودی صریح plan است؛ ترتیب کلیدهای map نسخه‌ها نادیده گرفته و برای خروجی پایدار مرتب می‌شود.
-- این value objectها migration را اجرا، backup ایجاد، وضعیت واقعی resource را کشف یا recovery را تضمین نمی‌کنند. این موارد تا پیاده‌سازی و آزمون adapterهای صریح، پشتیبانی‌شده محسوب نمی‌شوند.
+- خود value objectها migration را اجرا، backup ایجاد یا وضعیت واقعی resource را کشف نمی‌کنند؛ `UpdaterCoordinator` orchestration را انجام می‌دهد، اما اجرای واقعی همچنان به host adapterهای آزموده‌شده برای schema، migration و backup/restore وابسته است.
 - جمع فضای اعلام‌شده صرفاً مجموع برآوردهای stepهاست و به‌تنهایی معیار کافی برای اثبات فضای peak موردنیاز نیست؛ preflight میزبان باید فضای واقعی staging، backup و اجرای migration را جداگانه بررسی کند.
 
 
@@ -109,7 +109,7 @@ Migration معکوس خودکار فرض نمی‌شود. اگر تغییر وا
 چون تعویض pointer و تغییر چند منبع داده یک تراکنش اتمیک مشترک نیستند، Updater باید این توالی را اجرا کند:
 
 1. گرفتن lock سراسری upgrade و جلوگیری از اجرای هم‌زمان Updater.
-2. بررسی وضعیت نصب، فضای دیسک، permissionها، قابلیت symlink/atomic rename، ext-sodium، کلید trust، نسخه‌ها و compatibility.
+2. بررسی وضعیت نصب، permissionها، قابلیت symlink/atomic rename، ext-sodium، کلید trust، نسخه‌ها و compatibility؛ preflight ظرفیت دیسک و فضای peak را host adapterها بررسی می‌کنند. Core estimator عمومی دیسک ندارد و خطای staging/backup باید پیش از هر migration داده باعث توقف امن شود.
 3. اعتبارسنجی کامل signature، manifest، archive و تمام hashها.
 4. آماده‌سازی release جدید در staging و preflight تمام migrationها بدون mutation.
 5. فعال‌کردن maintenance/quiescence gate میزبان برای جلوگیری از writeهای هم‌زمان و processهای ناسازگار. اگر میزبان نتواند توقف/قفل نوشتن و وضعیت quiescent را تضمین کند، ارتقا متوقف می‌شود.
@@ -180,12 +180,12 @@ ZIP reader به‌تنهایی release installer، pointer switch یا migration
 ## ۱۱. مدیریت release و pointer فایل‌محور (برش فعلی)
 
 - قرارداد `ReleaseManager` مرز ایجاد staging خصوصی، ارتقای دایرکتوری staging به release نسخه‌دار، خواندن release فعال و فعال‌سازی pointer را تعریف می‌کند.
-- `FileReleaseManager` فقط روی release/staging rootهای از پیش provision شده کار می‌کند؛ rootها باید directory واقعی و بدون symlink باشند، staging private باشد و هر دو روی یک filesystem قرار داشته باشند. هنگام promotion همهٔ فایل‌ها به 0444 و directoryها به 0555 freeze می‌شوند؛ lookup و activation نیز read-only بودن کل tree، نبود symlink/hardlink و regular بودن entryها را دوباره بررسی می‌کنند. `findRelease(releaseId)` برای بازیابی release قبلی lookup مستقیم و fail-closed فراهم می‌کند. این permission hardening جایگزین جداسازی user نیست؛ برای مقاومت در برابر تغییر توسط process برنامه، runtime باید با UID غیرمالک release tree اجرا شود.
+- `FileReleaseManager` فقط روی release/staging rootهای از پیش provision شده کار می‌کند؛ rootها باید directory واقعی و بدون symlink باشند، staging private باشد و هر دو روی یک filesystem قرار داشته باشند. پس از rename اتمیک و پیش از activation، همهٔ فایل‌ها به 0444 و directoryها به 0555 freeze می‌شوند؛ lookup و activation نیز read-only بودن کل tree، نبود symlink/hardlink و regular بودن entryها را دوباره بررسی می‌کنند. `findRelease(releaseId)` برای بازیابی release قبلی lookup مستقیم و fail-closed فراهم می‌کند. این permission hardening جایگزین جداسازی user نیست؛ برای مقاومت در برابر تغییر توسط process برنامه، runtime باید با UID غیرمالک release tree اجرا شود.
 - شناسهٔ release فقط alphabet محدود دارد؛ staging با نام تصادفی و mode 0700 ساخته می‌شود. promotion فقط برای direct child معتبر staging انجام می‌شود و مقصد release موجود را overwrite نمی‌کند.
 - active pointer باید بیرون release tree و staging tree باشد. اگر pointer موجود regular file، symlink خراب یا اشاره‌گر خارج از release root باشد، عملیات متوقف می‌شود.
 - فعال‌سازی با ساخت symlink موقت در همان parent directory و `rename()` آن روی pointer انجام می‌شود؛ سپس target واقعی دوباره بررسی می‌شود. نبود symlink/rename semantics لازم یا شکست verification باعث خطا می‌شود.
 - release قبلی حذف نمی‌شود؛ بازگرداندن pointer به release قبلی همان primitive `activate()` است، اما این کار به‌تنهایی recovery داده نیست.
-- این manager پس از promotion، permission داخلی فایل‌ها را به حالت read-only تبدیل نمی‌کند؛ profile میزبان باید مالکیت و permission نهایی release را طوری تنظیم کند که release در زمان اجرا writable نباشد. این برش فقط staging root و مسیر pointer را کنترل می‌کند.
+- permissionهای read-only مانع تغییر توسط مالک deployment نمی‌شوند؛ profile میزبان باید runtime را با UID غیرمالک اجرا کند. مالکیت/ACL و جداسازی user در سطح deployment خارج از این adapter است.
 - caller موظف است تمام mutationها را زیر global updater lock اجرا کند. `FileUpdaterLock`، `MaintenanceGate`، journal و `UpdaterCoordinator` اکنون در Core وجود دارند.
 - `FileReleaseManager` primitiveهای release را فراهم می‌کند و coordinator آن‌ها را با ZIP extraction، migration و rollback هماهنگ می‌کند. تست‌های محلی و coordinator با fake host adapters هستند؛ durability در قطع برق یا deployment واقعی ادعا نمی‌شود.
 
