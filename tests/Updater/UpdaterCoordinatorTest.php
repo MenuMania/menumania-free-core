@@ -183,6 +183,50 @@ final class UpdaterCoordinatorTest extends TestCase
         self::assertNull($this->journal->current());
     }
 
+
+    public function testIncompleteBackupStopsBeforeMigrationMutation(): void
+    {
+        $this->backups->failVerify = true;
+        $migration = new FakeMigrationForUpdater(
+            new MigrationStep('menu-1-2', 'menu', 1, 2, 1024),
+            $this->versions
+        );
+
+        try {
+            $this->coordinator()->update(
+                '/local/package.zip',
+                $this->manifestJson(true),
+                'valid',
+                [$migration]
+            );
+            self::fail('An unverifiable backup must stop the update.');
+        } catch (UpdaterException $exception) {
+            self::assertStringContainsString('backup', strtolower($exception->getMessage()));
+        }
+
+        self::assertSame(['menu' => 1], $this->versions->versions);
+        self::assertSame(0, $migration->applyCount);
+        self::assertSame('/releases/1.0.0', $this->releases->activeRelease());
+        self::assertFalse($this->gate->isActive());
+        self::assertNull($this->journal->current());
+    }
+
+    public function testPointerSwitchFailureAfterSwitchRestoresPreviousRelease(): void
+    {
+        $this->releases->failActivationPath = '/releases/2.0.0';
+
+        try {
+            $this->coordinator()->update('/local/package.zip', $this->manifestJson(), 'valid', []);
+            self::fail('A failed pointer switch must trigger rollback.');
+        } catch (UpdaterException $exception) {
+            self::assertStringContainsString('pointer switch', strtolower($exception->getMessage()));
+        }
+
+        self::assertSame('/releases/1.0.0', $this->releases->activeRelease());
+        self::assertFalse($this->gate->isActive());
+        self::assertNull($this->journal->current());
+    }
+
     public function testPostActivationHealthFailureRestoresPreviousRelease(): void
     {
         $this->health->failVersion = '2.0.0';
@@ -377,6 +421,7 @@ final class FakeReleaseManagerForUpdater implements ReleaseManager
     /** @var array<string, string> */
     public array $releases = [];
     public ?string $active = null;
+    public ?string $failActivationPath = null;
 
     public function addRelease(string $version): void
     {
@@ -418,6 +463,10 @@ final class FakeReleaseManagerForUpdater implements ReleaseManager
             throw new UpdaterException('Unknown release path.');
         }
         $this->active = $releasePath;
+        if ($this->failActivationPath === $releasePath) {
+            $this->failActivationPath = null;
+            throw new UpdaterException('Simulated pointer switch failure after activation.');
+        }
     }
 }
 
@@ -500,6 +549,7 @@ final class FakeBackupProviderForUpdater implements MigrationBackupProvider
 {
     public int $createCount = 0;
     public bool $failRestore = false;
+    public bool $failVerify = false;
     private FakeDataSchemaVersionsForUpdater $versions;
 
     public function __construct(FakeDataSchemaVersionsForUpdater $versions)
@@ -520,6 +570,9 @@ final class FakeBackupProviderForUpdater implements MigrationBackupProvider
 
     public function verify(MigrationBackupReference $backup): void
     {
+        if ($this->failVerify) {
+            throw new UpdaterException('Simulated backup verification failure.');
+        }
     }
 
     public function restore(MigrationBackupReference $backup): void
