@@ -34,6 +34,7 @@ final class ZipPackageArchiveReader implements PackageArchiveReader
             throw new UpdaterException('The PHP ZIP extension is required to read update packages.');
         }
 
+        clearstatcache(true, $localPackagePath);
         $sourceStat = @lstat($localPackagePath);
         if (
             $sourceStat === false
@@ -45,6 +46,7 @@ final class ZipPackageArchiveReader implements PackageArchiveReader
             throw new UpdaterException('The local update package is not a permitted regular file.');
         }
 
+        clearstatcache(true, $this->snapshotDirectory);
         $directoryStat = @lstat($this->snapshotDirectory);
         $directory = realpath($this->snapshotDirectory);
         if (
@@ -53,6 +55,8 @@ final class ZipPackageArchiveReader implements PackageArchiveReader
             || is_link($this->snapshotDirectory)
             || $directory === false
             || (($directoryStat['mode'] & 0077) !== 0)
+            || (($directoryStat['mode'] & 0700) !== 0700)
+            || (($directoryStat['mode'] & 07000) !== 0)
         ) {
             throw new UpdaterException('The ZIP snapshot directory must be an existing private directory.');
         }
@@ -114,23 +118,79 @@ final class ZipPackageArchiveReader implements PackageArchiveReader
             ) {
                 throw new UpdaterException('The local update package changed or could not be snapshotted.');
             }
+
+            $inputClosed = fclose($input);
+            $input = null;
+            $outputClosed = fclose($output);
+            $output = null;
+            if (!$inputClosed || !$outputClosed) {
+                throw new UpdaterException('The local package or private snapshot stream could not be closed safely.');
+            }
             $ok = true;
         } finally {
-            fclose($input);
-            fclose($output);
+            if (is_resource($input)) {
+                fclose($input);
+            }
+            if (is_resource($output)) {
+                fclose($output);
+            }
             if (!$ok) {
-                @unlink($snapshotPath);
+                self::removeSnapshotFile($snapshotPath);
             }
         }
 
+        clearstatcache(true, $snapshotPath);
+        $snapshotStat = @lstat($snapshotPath);
+        $snapshotReal = realpath($snapshotPath);
+        if (
+            $snapshotStat === false
+            || (($snapshotStat['mode'] & 0170000) !== 0100000)
+            || is_link($snapshotPath)
+            || $snapshotReal !== $snapshotPath
+            || dirname($snapshotReal) !== $directory
+            || (($snapshotStat['mode'] & 0077) !== 0)
+            || (($snapshotStat['mode'] & 07000) !== 0)
+            || $snapshotStat['nlink'] !== 1
+            || $snapshotStat['size'] !== $copied
+        ) {
+            self::removeSnapshotFile($snapshotPath);
+            throw new UpdaterException('The private ZIP snapshot failed post-copy verification.');
+        }
+
         $archive = new \ZipArchive();
-        $opened = $archive->open($snapshotPath, \ZipArchive::RDONLY);
+        $opened = $archive->open($snapshotPath, \ZipArchive::RDONLY | \ZipArchive::CHECKCONS);
         if ($opened !== true) {
-            @unlink($snapshotPath);
-            throw new UpdaterException('The local update package is not a readable ZIP archive.');
+            self::removeSnapshotFile($snapshotPath);
+            throw new UpdaterException('The local update package is not a consistent readable ZIP archive.');
         }
 
         return new ZipPackageArchiveSnapshot($archive, $snapshotPath);
+    }
+
+
+    private static function removeSnapshotFile(string $path): void
+    {
+        clearstatcache(true, $path);
+        $stat = @lstat($path);
+        if ($stat === false) {
+            $entries = @scandir(dirname($path));
+            if ($entries === false || in_array(basename($path), $entries, true)) {
+                throw new UpdaterException('A failed ZIP snapshot file cannot be inspected for cleanup.');
+            }
+            return;
+        }
+        if (
+            (($stat['mode'] & 0170000) !== 0100000)
+            || is_link($path)
+            || (($stat['mode'] & 0077) !== 0)
+            || (($stat['mode'] & 07000) !== 0)
+            || $stat['nlink'] !== 1
+        ) {
+            throw new UpdaterException('A failed ZIP snapshot file is unsafe to remove.');
+        }
+        if (!@unlink($path)) {
+            throw new UpdaterException('A failed ZIP snapshot file could not be removed.');
+        }
     }
 
     /** @param resource $stream */
