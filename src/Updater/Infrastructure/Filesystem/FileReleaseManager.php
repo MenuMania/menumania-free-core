@@ -337,11 +337,8 @@ final class FileReleaseManager implements ReleaseManager
             throw new UpdaterException('The target release directory already exists.');
         }
         self::validatePrivateTree($source);
-        error_clear_last();
         if (!@rename($source, $destination)) {
-            $lastError = error_get_last();
-            $reason = $lastError === null ? 'unknown filesystem error' : $lastError['message'];
-            throw new UpdaterException('The staged release could not be promoted atomically: ' . $reason);
+            throw new UpdaterException('The staged release could not be promoted atomically.');
         }
         // Freeze only after rename: moving a read-only directory across parents
         // can fail because the filesystem must update its '..' entry.
