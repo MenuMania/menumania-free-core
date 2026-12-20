@@ -271,7 +271,15 @@ final class FileMediaStorage implements MediaStorage
     private function openLock(string $reference)
     {
         $path = $this->directoryPath(hash('sha256', $reference) . '.lock');
-        if (is_link($path)) {
+        clearstatcache(true, $path);
+        $existingStat = @lstat($path);
+        if (
+            is_link($path)
+            || ($existingStat !== false && (
+                (($existingStat['mode'] & 0170000) !== 0100000)
+                || $existingStat['nlink'] !== 1
+            ))
+        ) {
             throw new FileMediaStorageException('The media lock file is unsafe.');
         }
 
