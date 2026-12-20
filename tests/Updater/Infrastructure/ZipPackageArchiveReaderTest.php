@@ -113,6 +113,18 @@ final class ZipPackageArchiveReaderTest extends TestCase
         (new ZipPackageArchiveReader($this->snapshots))->open($this->root);
     }
 
+
+    public function testRejectsSymlinkPackageInput(): void
+    {
+        $this->writeZip(['src/Updater.php' => 'ok']);
+        $link = $this->root . '/package-link.zip';
+        if (!@symlink($this->source, $link)) {
+            self::markTestSkipped('Symlinks are not available in this test environment.');
+        }
+        $this->expectException(UpdaterException::class);
+        (new ZipPackageArchiveReader($this->snapshots))->open($link);
+    }
+
     public function testRejectsNonPrivateSnapshotDirectory(): void
     {
         chmod($this->snapshots, 0755);
