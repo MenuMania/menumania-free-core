@@ -32,7 +32,8 @@ interface ReleaseManager
     public function activeRelease(): ?string;
 
     /**
-     * Atomically point the active pointer at an existing release.
+     * Atomically point the active pointer at an existing release. Repeating
+     * activation of the same release must be safe for crash recovery.
      * Calling this with the previous release is the pointer part of rollback;
      * data recovery remains a separate coordinated operation.
      */
