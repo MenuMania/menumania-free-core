@@ -180,7 +180,7 @@ Updater عمومی به DB یا filesystem خاص وابسته نمی‌شود. 
 ## ۱۱. مدیریت release و pointer فایل‌محور (برش فعلی)
 
 - قرارداد `ReleaseManager` مرز ایجاد staging خصوصی، ارتقای دایرکتوری staging به release نسخه‌دار، خواندن release فعال و فعال‌سازی pointer را تعریف می‌کند.
-- `FileReleaseManager` فقط روی release/staging rootهای از پیش provision شده کار می‌کند؛ rootها باید directory واقعی و بدون symlink باشند، staging private باشد و هر دو روی یک filesystem قرار داشته باشند.
+- `FileReleaseManager` فقط روی release/staging rootهای از پیش provision شده کار می‌کند؛ rootها باید directory واقعی و بدون symlink باشند، staging private باشد و هر دو روی یک filesystem قرار داشته باشند. `findRelease(releaseId)` نیز برای بازیابی release قبلی lookup مستقیم و fail-closed فراهم می‌کند.
 - شناسهٔ release فقط alphabet محدود دارد؛ staging با نام تصادفی و mode 0700 ساخته می‌شود. promotion فقط برای direct child معتبر staging انجام می‌شود و مقصد release موجود را overwrite نمی‌کند.
 - active pointer باید بیرون release tree و staging tree باشد. اگر pointer موجود regular file، symlink خراب یا اشاره‌گر خارج از release root باشد، عملیات متوقف می‌شود.
 - فعال‌سازی با ساخت symlink موقت در همان parent directory و `rename()` آن روی pointer انجام می‌شود؛ سپس target واقعی دوباره بررسی می‌شود. نبود symlink/rename semantics لازم یا شکست verification باعث خطا می‌شود.
@@ -204,7 +204,7 @@ Updater عمومی به DB یا filesystem خاص وابسته نمی‌شود. 
 ## ۱۳. MaintenanceGate فایل‌محور (برش فعلی)
 
 - قرارداد `MaintenanceGate` عملیات `enter(operationId)`، `leave(operationId)` و `isActive()` را تعریف می‌کند.
-- `FileMaintenanceGate` یک marker محدود JSON در control directory خصوصی می‌نویسد؛ marker شامل schema version، operation ID و زمان UTC/offset-aware شروع maintenance است و secret یا دادهٔ کاربر ندارد.
+- `FileMaintenanceGate` یک marker محدود JSON در control directory خصوصی می‌نویسد؛ marker شامل schema version، operation ID و زمان UTC/offset-aware شروع maintenance است و secret یا دادهٔ کاربر ندارد. ورود مجدد با همان operation ID idempotent است تا recovery پس از crash بتواند gate موجود را claim کند؛ operation دیگر رد می‌شود.
 - ایجاد marker با `fopen(..., 'x+b')` انجام می‌شود تا marker موجود overwrite نشود؛ mode فایل 0600 است. marker خراب، symlink، نوع/permission ناامن یا schema ناشناخته fail-closed است.
 - فقط همان operation ID می‌تواند marker را پاک کند؛ marker stale یا خراب خودکار پاک نمی‌شود. پس از crash، میزبان باید ابتدا recovery را انجام دهد و سپس gate را با کنترل عملیاتی باز کند.
 - این adapter فقط state marker را ثبت و گزارش می‌کند؛ خودش درخواست HTTP یا writeهای application را متوقف نمی‌کند. Host request/middleware layer باید `isActive()` را بررسی کند و در حالت maintenance، writeهای guest/merchant و processهای ناسازگار را رد کند.
