@@ -40,7 +40,11 @@ final class FileMaintenanceGate implements MaintenanceGate
     public function enter(string $operationId): void
     {
         self::assertOperationId($operationId);
-        if ($this->readState() !== null) {
+        $existingState = $this->readState();
+        if ($existingState !== null) {
+            if (hash_equals($existingState['operation_id'], $operationId)) {
+                return;
+            }
             throw new UpdaterException('Maintenance is already active for another updater operation.');
         }
 
