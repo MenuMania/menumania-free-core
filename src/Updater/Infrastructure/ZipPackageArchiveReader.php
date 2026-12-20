@@ -60,6 +60,7 @@ final class ZipPackageArchiveReader implements PackageArchiveReader
             || is_link($this->snapshotDirectory)
             || $directory === false
             || (($directoryStat['mode'] & 0077) !== 0)
+            || (($directoryStat['mode'] & 07000) !== 0)
             || (($directoryStat['mode'] & 0700) !== 0700)
             || (($directoryStat['mode'] & 07000) !== 0)
         ) {
