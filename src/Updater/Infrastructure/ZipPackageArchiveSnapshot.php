@@ -194,7 +194,7 @@ final class ZipPackageArchiveSnapshot implements PackageArchiveSnapshot
             if ($index === null) {
                 throw new UpdaterException('A validated ZIP file entry is unavailable.');
             }
-            $this->extractOne($index, $target, $file['size'], $file['sha256']);
+            $this->extractOne($index, $file['path'], $target, $file['size'], $file['sha256']);
         }
     }
 
@@ -287,12 +287,18 @@ final class ZipPackageArchiveSnapshot implements PackageArchiveSnapshot
         return hash_final($context);
     }
 
-    private function extractOne(int $index, string $target, int $expectedSize, string $expectedHash): void
-    {
-        $stat = $this->archive->statIndex($index);
-        if ($stat === false) {
-            throw new UpdaterException('A validated ZIP entry is no longer available.');
+    private function extractOne(
+        int $index,
+        string $relativePath,
+        string $target,
+        int $expectedSize,
+        string $expectedHash
+    ): void {
+        $stat = $this->archive->statIndex($index, \ZipArchive::FL_UNCHANGED);
+        if ($stat === false || $stat['name'] !== $relativePath || $stat['size'] !== $expectedSize) {
+            throw new UpdaterException('A ZIP entry changed between validation and extraction.');
         }
+
         $input = $this->archive->getStream($stat['name']);
         if ($input === false) {
             throw new UpdaterException('A validated ZIP entry could not be opened for extraction.');
@@ -303,13 +309,32 @@ final class ZipPackageArchiveSnapshot implements PackageArchiveSnapshot
             throw new UpdaterException('A new release file could not be created safely.');
         }
 
-        $context = hash_init('sha256');
-        $bytes = 0;
         $success = false;
         try {
             if (!@chmod($target, 0600)) {
                 throw new UpdaterException('A release file could not be assigned private permissions.');
             }
+
+            $openedOutputStat = fstat($output);
+            clearstatcache(true, $target);
+            $openedPathStat = @lstat($target);
+            if (
+                $openedOutputStat === false
+                || $openedPathStat === false
+                || (($openedOutputStat['mode'] & 0170000) !== 0100000)
+                || (($openedPathStat['mode'] & 0170000) !== 0100000)
+                || is_link($target)
+                || $openedOutputStat['dev'] !== $openedPathStat['dev']
+                || $openedOutputStat['ino'] !== $openedPathStat['ino']
+                || $openedPathStat['nlink'] !== 1
+                || (($openedPathStat['mode'] & 0077) !== 0)
+                || (($openedPathStat['mode'] & 07000) !== 0)
+            ) {
+                throw new UpdaterException('A staged package file failed private inode verification.');
+            }
+
+            $context = hash_init('sha256');
+            $bytes = 0;
             while (!feof($input)) {
                 $chunk = fread($input, 65536);
                 if ($chunk === false) {
@@ -328,15 +353,55 @@ final class ZipPackageArchiveSnapshot implements PackageArchiveSnapshot
                 hash_update($context, $chunk);
                 self::writeAll($output, $chunk);
             }
-            if ($bytes !== $expectedSize || !hash_equals($expectedHash, hash_final($context)) || !fflush($output)) {
+
+            $digest = hash_final($context);
+            if (
+                !fflush($output)
+                || $bytes !== $expectedSize
+                || !hash_equals($expectedHash, $digest)
+            ) {
                 throw new UpdaterException('An extracted release file failed size or hash verification.');
             }
+
+            $finalOutputStat = fstat($output);
+            if ($finalOutputStat === false || $finalOutputStat['size'] !== $expectedSize) {
+                throw new UpdaterException('A staged release file has an unexpected final size.');
+            }
+
+            $inputClosed = fclose($input);
+            $input = null;
+            $outputClosed = fclose($output);
+            $output = null;
+            if (!$inputClosed || !$outputClosed) {
+                throw new UpdaterException('A ZIP entry or staged file stream could not be closed safely.');
+            }
+
+            clearstatcache(true, $target);
+            $closedPathStat = @lstat($target);
+            if (
+                $closedPathStat === false
+                || (($closedPathStat['mode'] & 0170000) !== 0100000)
+                || is_link($target)
+                || $closedPathStat['dev'] !== $openedOutputStat['dev']
+                || $closedPathStat['ino'] !== $openedOutputStat['ino']
+                || $closedPathStat['size'] !== $expectedSize
+                || $closedPathStat['nlink'] !== 1
+                || (($closedPathStat['mode'] & 0077) !== 0)
+                || (($closedPathStat['mode'] & 07000) !== 0)
+            ) {
+                throw new UpdaterException('A staged package file changed after it was written.');
+            }
+
             $success = true;
         } finally {
-            fclose($input);
-            fclose($output);
-            if (!$success) {
-                @unlink($target);
+            if (is_resource($input)) {
+                fclose($input);
+            }
+            if (is_resource($output)) {
+                fclose($output);
+            }
+            if (!$success && (file_exists($target) || is_link($target)) && !@unlink($target)) {
+                throw new UpdaterException('A failed staged package file could not be safely removed.');
             }
         }
     }
