@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace MenuMania\\FreeCore\\Updater;
+namespace MenuMania\FreeCore\Updater;
 
 /**
  * Opaque, validated reference to a verified-resource backup.
