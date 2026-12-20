@@ -177,3 +177,14 @@ Updater عمومی به DB یا filesystem خاص وابسته نمی‌شود. 
 - این manager پس از promotion، permission داخلی فایل‌ها را به حالت read-only تبدیل نمی‌کند؛ profile میزبان باید مالکیت و permission نهایی release را طوری تنظیم کند که release در زمان اجرا writable نباشد. این برش فقط staging root و مسیر pointer را کنترل می‌کند.
 - caller موظف است تمام mutationها را زیر global updater lock اجرا کند. خود lock، journal، maintenance gate، backup/restore و orchestration در این برش وجود ندارند.
 - این primitiveها هنوز در یک flow کامل با ZIP extraction و Migration یکپارچه نشده‌اند. تست‌ها فقط رفتار محلی manager را پوشش می‌دهند؛ durability در قطع برق یا deployment واقعی ادعا نمی‌شود.
+
+
+## ۱۲. قفل سراسری فایل‌محور (برش فعلی)
+
+- قرارداد `UpdaterLock` عملیات `acquire()`، `release()` و `isHeld()` را تعریف می‌کند.
+- `FileUpdaterLock` فقط در دایرکتوری control از پیش provision شده با mode خصوصی کار می‌کند؛ lock file یک regular file با mode 0600 است و symlink/نوع نامعتبر رد می‌شود.
+- قفل با `flock(LOCK_EX | LOCK_NB)` گرفته می‌شود؛ اگر process دیگری lock را نگه داشته باشد، عملیات بدون انتظار fail می‌شود.
+- هویت inode فایل بازشده با مسیر روی دیسک تطبیق داده می‌شود؛ فایل lock پس از release حذف نمی‌شود، چون unlink کردن فایل flock می‌تواند processها را روی inodeهای متفاوت تقسیم کند.
+- handle تا `release()` یا پایان عمر object باز می‌ماند؛ `release()` در حالت آزاد idempotent است. همهٔ عملیات mutation updater باید همین lock identity را رعایت کنند.
+- این قفل advisory است؛ هر process دیگری که release/data را تغییر می‌دهد باید همین پروتکل را رعایت کند. تضمین flock روی filesystemهای شبکه‌ای بدون preflight مستقل فرض نمی‌شود.
+- maintenance/quiescence gate، journal پایدار، backup/restore orchestration و migration transaction هنوز وجود ندارند.
