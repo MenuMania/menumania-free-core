@@ -221,3 +221,28 @@ Updater عمومی به DB یا filesystem خاص وابسته نمی‌شود. 
 - این پیاده‌سازی `fflush` و rename را به‌کار می‌برد اما `fsync`/directory fsync ندارد؛ بنابراین atomicity در سطح عملیات فایل و بازیابی پس از crash پردازشی هدف است، نه تضمین durability در قطع برق یا خرابی ناگهانی storage.
 - journal خراب یا ناشناخته خودکار پاک/بازنویسی نمی‌شود. فقط phaseهای terminal مانند `completed`، `aborted` و `rolled_back` با operation ID مطابق قابل clear هستند؛ `recovery_failed` باقی می‌ماند تا recovery دستی/کنترل‌شده.
 - همهٔ mutationها باید زیر `UpdaterLock` اجرا شوند. این برش فقط storage/state machine را فراهم می‌کند؛ orchestration واقعی، اجرای migration، backup/restore، activation و recovery هنوز به هم متصل نشده‌اند.
+
+
+## ۱۵. UpdaterCoordinator و جریان یکپارچه (برش فعلی)
+
+`UpdaterCoordinator` جریان میزبان‌محور را به این ترتیب هماهنگ می‌کند:
+
+1. گرفتن global updater lock؛ اگر journal یا maintenance marker orphan وجود داشته باشد، update جدید متوقف می‌شود.
+2. اعتبارسنجی detached Ed25519 signature و manifest، حداقل PHP version، نسخهٔ release فعال و عدم وجود release مقصد.
+3. تطبیق دقیق data schema فعلی با source versionهای manifest v2؛ resolve کردن migration implementationها بر اساس step ID و تطبیق تمام metadata امضاشده؛ اجرای preflight بدون mutation.
+4. بازکردن package محلی به‌صورت immutable snapshot، تطبیق همهٔ entryها با manifest و host allowlist، استخراج مجدد با hash verification و promotion به release نسخه‌دار.
+5. ثبت journal؛ ورود به maintenance؛ ساخت و verify کردن backup کامل برای هر resource در حال تغییر.
+6. اجرای stepها به ترتیب امضاشده، ثبت step جاری در journal، verify هر step و verify نسخهٔ نهایی همهٔ resourceها.
+7. atomic pointer activation، بررسی pointer و اجرای health check میزبان؛ سپس ثبت completed، خروج از maintenance و پاک‌کردن journal.
+
+در failure پس از شروع migration، coordinator همهٔ backupها را verify/restore و دوباره verify می‌کند، data schema source را بررسی می‌کند، pointer را به release قبلی برمی‌گرداند و health check release قبلی را اجرا می‌کند. در recovery پس از crash، journal تعیین می‌کند عملیات بدون mutation abort شود یا rollback کامل اجرا شود. اگر recovery شکست بخورد، phase به `recovery_failed` می‌رود و maintenance marker باقی می‌ماند؛ update جدید تا recovery موفق متوقف است.
+
+### مرزهای مهم orchestration
+
+- `MigrationBackupProvider` باید `verifyRestored()` را واقعاً اجرا کند؛ صرفاً موفقیت `restore()` کافی نیست.
+- `DataSchemaVersionProvider` و `ReleaseHealthChecker` host implementations هستند؛ Core هیچ DB یا health endpoint خاصی را فرض نمی‌کند.
+- `MaintenanceGate` فقط marker را ثبت می‌کند؛ host HTTP/application request layer باید آن را برای تمام writeها enforce کند.
+- تمام writerهای داده و release باید از همان advisory `UpdaterLock` استفاده کنند.
+- اگر migration/recovery شکست بخورد، coordinator به‌جای بازکردن maintenance، journal را حفظ و fail-closed می‌کند.
+- این coordinator orchestration contractها را به هم متصل می‌کند؛ adapter واقعی DB، data schema، backup، health check و host request enforcement هنوز باید در deployment profile پیاده و آزموده شوند.
+- تست‌های coordinator با fake host adapters هستند و فقط ترتیب orchestration، rollback و recovery state machine را پوشش می‌دهند؛ deployment واقعی، تست دستی، دوام در قطع برق و تضمین atomicity روی filesystem شبکه‌ای ادعا نمی‌شود.
