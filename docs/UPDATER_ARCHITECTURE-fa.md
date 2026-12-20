@@ -81,6 +81,14 @@ Migration معکوس خودکار فرض نمی‌شود. اگر تغییر وا
 - `MigrationBackupReference` فقط شناسهٔ opaque، resource، schema version و SHA-256 را نگه می‌دارد؛ مسیر فایل، URL یا محل ذخیره‌سازی در Core افشا نمی‌شود.
 - این‌ها قراردادند، نه adapter اجرایی. تا زمانی که یک adapter واقعی و تست‌های شکست/بازیابی آن افزوده نشود، وجود interface به معنی قابلیت backup یا recovery عملیاتی نیست.
 
+
+### اعتبارسنجی metadata آرشیو (برش فعلی)
+
+- `PackageArchiveEntry` مدل metadata یک entry را با path محدود، نوع entry، اندازه و SHA-256 تعریف می‌کند.
+- `PackageArchiveValidator` فهرست entryهای بررسی‌شده را با فایل‌های manifest امضاشده مقایسه می‌کند؛ فایل اضافه/مفقود، اندازه یا hash متفاوت، مسیر خارج از allowlist میزبان، collision بدون حساسیت به بزرگی حروف، directory غیرمنتظره، symlink، hardlink و special entry رد می‌شوند.
+- allowlist فقط از تنظیمات میزبان به validator داده می‌شود و manifest قادر به گسترش آن نیست.
+- این برش هنوز archive format را باز نمی‌کند و چیزی استخراج نمی‌کند. تولیدکنندهٔ `PackageArchiveEntry` باید reader قابل‌اعتماد میزبان باشد و metadata را از همان snapshot immutable بسته‌ای استخراج کند که بعداً برای extraction استفاده می‌شود؛ در غیر این صورت TOCTOU باقی می‌ماند. تا زمان پیاده‌سازی reader/extractor و تست آن، نصب package پشتیبانی‌شده نیست.
+
 ## 6. پروتکل تراکنشی ارتقا
 
 چون تعویض pointer و تغییر چند منبع داده یک تراکنش اتمیک مشترک نیستند، Updater باید این توالی را اجرا کند:
