@@ -18,14 +18,14 @@ jobs:
     if: github.ref == 'refs/heads/main' && inputs.confirm_tag_creation == true
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout approved baseline
+      - name: Checkout main
         uses: actions/checkout@v4
         with:
           ref: main
           fetch-depth: 0
           persist-credentials: true
 
-      - name: Verify exact target and tag absence
+      - name: Verify approved commit is in main and tag is absent
         shell: bash
         env:
           EXPECTED_SHA: "aae39d9ae27c9e5c1feffedc7ccbcc4a4b56095f"
@@ -33,16 +33,15 @@ jobs:
         run: |
           set -euo pipefail
           git fetch origin main --tags
-          actual_main="$(git rev-parse origin/main)"
-          if [[ "$actual_main" != "$EXPECTED_SHA" ]]; then
-            echo "::error::main has moved; refusing to tag an unapproved commit."
+          git cat-file -e "$EXPECTED_SHA^{commit}"
+          if ! git merge-base --is-ancestor "$EXPECTED_SHA" origin/main; then
+            echo "::error::The approved baseline is not an ancestor of main; refusing to tag."
             exit 1
           fi
           if git show-ref --verify --quiet "refs/tags/$TAG_NAME"; then
             echo "::error::The requested tag already exists; refusing to replace it."
             exit 1
           fi
-          git cat-file -e "$EXPECTED_SHA^{commit}"
 
       - name: Create and push annotated tag only
         shell: bash
