@@ -13,6 +13,7 @@ This directory contains the shared cafe merchant-panel UI for MenuMania Core.
 - Create and rename categories; activate/deactivate categories.
 - Create and edit menu items (title, non-negative integer price in toman, description, availability, opaque media reference).
 - Move active menu items between active categories.
+- Reorder all categories and the items inside each category using explicit up/down actions; the saved order is the cafe's order and is never replaced by guest-side sorting.
 - Activate/deactivate menu items. Core refuses to activate an item while its parent category is inactive.
 - Show loading, empty, validation, operation success and error states.
 
