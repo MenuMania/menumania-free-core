@@ -19,7 +19,7 @@
 - Support/Ticketing: مدل Ticket و TicketMessage، چرخهٔ وضعیت مصوب، diagnostic allowlist و قرارداد persistence؛ UI/transport/provider عملیاتی به میزبان وابسته‌اند.
 
 ### 2.2 Adapterهای موجود در Core
-- `FileMenuRepository`: ذخیرهٔ aggregate کامل Menu در JSON نسخه‌دار با lock و atomic rename.
+- `FileMenuRepository`: ذخیرهٔ aggregate کامل Menu در JSON نسخه‌دار با lock، atomic rename و optimistic concurrency/revision compare-and-swap.
 - `FileMenuBackupManager`: backup و restore اعتبارسنجی‌شده برای یک Menu در هر بار؛ بایت‌های media و Ticket خارج از backup هستند.
 - `FileMediaStorage`: ذخیره/بازیابی/حذف بایت رسانه با MIME allowlist، opaque reference و مسیر خصوصی.
 - `FileTicketRepository`: persistence فایل‌محور تیکت با revision check، lock و حفظ append-only history.
@@ -64,7 +64,7 @@
 - تصویر فقط با mediaReference ارجاع می‌شود؛ بایت و مسیر فایل در Domain ذخیره نمی‌شود.
 
 ## 5. قراردادهای persistence و رسانه
-- MenuRepository کل aggregate را می‌خواند/ذخیره می‌کند؛ ذخیره باید اتمیک باشد.
+- `MenuRepository` کل aggregate را می‌خواند/ذخیره می‌کند؛ هر write باید expected revision را اتمیک مقایسه کند و revision را افزایش دهد. `null` فقط create-only است؛ conflict با `MenuConcurrencyException` رد می‌شود.
 - Core به DB یا filesystem خاص وابسته نیست؛ File* adapterها اختیاری‌اند.
 - adapter میزبان مسئول tenant context و authorization در تمام خواندن/نوشتن‌هاست.
 - MediaStorage reference opaque برمی‌گرداند و مسیر فیزیکی را افشا نمی‌کند.
@@ -83,7 +83,7 @@
 - updater Core بدون middleware/quiescence واقعی میزبان، backup/restore واقعی و health checker نباید برای deployment عملیاتی فعال شود و باید fail-closed بماند.
 
 ## 7. سازگاری و مصرف
-- API عمومی Core با SemVer نسخه‌گذاری شود.
+- API عمومی Core با SemVer نسخه‌گذاری شود. قرارداد revisionدار `MenuRepository::save` یک تغییر ناسازگار نسبت به API قبلی است و در صورت انتشار نسخهٔ قبلی، major version لازم دارد؛ در حال حاضر Core هنوز release پایدار منتشر نکرده است.
 - تغییر ناسازگار major version بخواهد؛ deprecation پیش از حذف اعلام شود.
 - محصول Cloud از نسخهٔ ثابت/tagشدهٔ Core استفاده کند، نه branch شناور.
 - ترتیب ارتقا: تغییر Core، تست واحد و قراردادی، انتشار نسخه با مجوز، سپس ارتقای dependency در محصول مصرف‌کننده.
