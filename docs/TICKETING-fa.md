@@ -1,6 +1,6 @@
 # دامنه و قرارداد تیکتینگ مشترک در Core
 
-وضعیت: مدل دامنه و قرارداد persistence؛ بدون UI، transport یا adapter اجرایی.
+وضعیت: مدل دامنه، workflow کاربردی، قرارداد persistence و adapter فایل‌محور revision-checked در Core موجود است؛ UI، transport، notification و provider عملیاتی به میزبان وابسته‌اند.
 
 ## اصول
 
