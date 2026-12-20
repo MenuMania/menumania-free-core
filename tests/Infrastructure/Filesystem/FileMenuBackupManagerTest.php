@@ -184,6 +184,36 @@ final class FileMenuBackupManagerTest extends TestCase
         self::assertSame($before, file_get_contents($this->backupPath($firstId)));
     }
 
+
+    public function testEncodingFailureKeepsExistingBackupIntact(): void
+    {
+        $original = $this->sampleMenu();
+        $this->repository->save($original);
+        $backupId = $this->backups->createBackup($original->id());
+        $path = $this->backupPath($backupId);
+        $before = file_get_contents($path);
+
+        $this->repository->save(new Menu($original->id(), "\\xB1"));
+        $duplicateManager = new FileMenuBackupManager(
+            $this->repository,
+            new FixedBackupIdGenerator($backupId),
+            $this->directory
+        );
+
+        try {
+            $duplicateManager->createBackup($original->id());
+            self::fail('Invalid UTF-8 must fail JSON encoding.');
+        } catch (FileMenuBackupException $exception) {
+            self::assertSame(
+                'The menu backup payload could not be encoded.',
+                $exception->getMessage()
+            );
+        }
+
+        self::assertSame($before, file_get_contents($path));
+        self::assertSame($original->id(), $this->backups->inspect($backupId)->menuId());
+    }
+
     public function testUsesHashedOpaqueBackupFileName(): void
     {
         $this->repository->save($this->sampleMenu());
