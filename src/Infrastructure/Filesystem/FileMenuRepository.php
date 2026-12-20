@@ -403,10 +403,8 @@ final class FileMenuRepository implements MenuRepository
             throw new FileMenuRepositoryException('The menu lock file could not be opened.');
         }
 
-        if (!@chmod($path, 0600)) {
-            fclose($stream);
-            throw new FileMenuRepositoryException('The menu lock file permissions could not be secured.');
-        }
+        // Verify link count and opened-path identity before chmod: chmod on
+        // a hard link would otherwise change the linked file's permissions.
         $openedStat = fstat($stream);
         $pathStat = @lstat($path);
         if (
