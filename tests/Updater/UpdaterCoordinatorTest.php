@@ -561,18 +561,15 @@ final class FakeReleaseManagerForUpdater implements ReleaseManager
         return $this->releases[$releaseId] ?? null;
     }
 
-    public function discardInactiveRelease(string $releasePath): void
+    public function discardInactiveRelease(string $releaseId): void
     {
         if ($this->failDiscardInactiveRelease) {
             throw new UpdaterException('Simulated inactive release cleanup failure.');
         }
-        if ($this->active === $releasePath) {
+        if (($this->releases[$releaseId] ?? null) === $this->active) {
             throw new UpdaterException('The active release cannot be discarded.');
         }
-        $releaseId = array_search($releasePath, $this->releases, true);
-        if ($releaseId !== false) {
-            unset($this->releases[$releaseId]);
-        }
+        unset($this->releases[$releaseId]);
     }
 
     public function activeRelease(): ?string
