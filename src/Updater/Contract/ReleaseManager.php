@@ -21,10 +21,11 @@ interface ReleaseManager
 
     /**
      * Remove an inactive versioned release left behind before activation.
-     * Implementations must reject the active release and validate the complete
-     * release tree before removal; a missing release is an idempotent no-op.
+     * The identifier is a validated release ID, not a filesystem path.
+     * Implementations must reject the active release and safely clean a
+     * partially removed private tree; a missing release is an idempotent no-op.
      */
-    public function discardInactiveRelease(string $releasePath): void;
+    public function discardInactiveRelease(string $releaseId): void;
 
     /**
      * Move a completed staging directory into its immutable versioned location.
