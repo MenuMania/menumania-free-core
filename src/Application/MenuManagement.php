@@ -75,6 +75,33 @@ final class MenuManagement
         return $category;
     }
 
+    /**
+     * Persists the cafe's complete category order using the current menu revision.
+     *
+     * @param string[] $orderedCategoryIds Every category ID exactly once.
+     */
+    public function reorderCategories(string $menuId, array $orderedCategoryIds): void
+    {
+        $snapshot = $this->loadMenuSnapshot($menuId);
+        $reordered = $snapshot->menu()->reorderCategories($orderedCategoryIds);
+        $this->menus->save($reordered, $snapshot->revision());
+    }
+
+    /**
+     * Persists the cafe's complete item order within one category.
+     *
+     * @param string[] $orderedItemIds Every item in the category exactly once.
+     */
+    public function reorderMenuItemsInCategory(
+        string $menuId,
+        string $categoryId,
+        array $orderedItemIds
+    ): void {
+        $snapshot = $this->loadMenuSnapshot($menuId);
+        $reordered = $snapshot->menu()->reorderItemsInCategory($categoryId, $orderedItemIds);
+        $this->menus->save($reordered, $snapshot->revision());
+    }
+
     public function addMenuItem(
         string $menuId,
         string $categoryId,
