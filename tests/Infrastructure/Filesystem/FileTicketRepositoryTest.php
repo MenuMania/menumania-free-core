@@ -168,6 +168,59 @@ final class FileTicketRepositoryTest extends TestCase
         self::assertSame(2, $stored->revision());
     }
 
+
+    public function testRejectsRemovalOrMutationOfExistingMessages(): void
+    {
+        $repository = new FileTicketRepository($this->directory);
+        $ticket = $this->ticket();
+        $repository->save($ticket, null);
+
+        $withoutHistory = new Ticket(
+            $ticket->id(),
+            $ticket->subject(),
+            $ticket->category(),
+            $ticket->requesterReference(),
+            $ticket->createdAt(),
+            'waiting_for_support',
+            []
+        );
+        try {
+            $repository->save($withoutHistory, 1);
+            self::fail('Existing messages must not be removed.');
+        } catch (\\MenuMania\\FreeCore\\Contract\\TicketHistoryMutationException $exception) {
+            self::assertSame('Existing ticket messages are append-only.', $exception->getMessage());
+        }
+
+        $changedMessage = new TicketMessage(
+            'message-1',
+            $ticket->id(),
+            'requester',
+            'Changed message body',
+            $ticket->createdAt()
+        );
+        $mutatedHistory = new Ticket(
+            $ticket->id(),
+            $ticket->subject(),
+            $ticket->category(),
+            $ticket->requesterReference(),
+            $ticket->createdAt(),
+            'waiting_for_support',
+            [$changedMessage]
+        );
+        try {
+            $repository->save($mutatedHistory, 1);
+            self::fail('Existing messages must not be edited.');
+        } catch (\\MenuMania\\FreeCore\\Contract\\TicketHistoryMutationException $exception) {
+            self::assertSame('Existing ticket messages are append-only.', $exception->getMessage());
+        }
+
+        $stored = $repository->findById($ticket->id());
+        self::assertNotNull($stored);
+        self::assertSame('open', $stored->ticket()->status());
+        self::assertSame('Initial message', $stored->ticket()->messages()[0]->body());
+        self::assertSame(1, $stored->revision());
+    }
+
     public function testRejectsDuplicateCreateAndUpdateOfMissingTicket(): void
     {
         $repository = new FileTicketRepository($this->directory);

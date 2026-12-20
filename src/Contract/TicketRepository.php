@@ -21,6 +21,7 @@ interface TicketRepository
      * stored revision equals expectedRevision. Return the new persisted revision.
      *
      * @throws TicketConcurrencyException when create/update is stale or conflicts.
+     * @throws TicketHistoryMutationException when an update edits or removes an existing message.
      */
     public function save(Ticket $ticket, ?int $expectedRevision): int;
 }
