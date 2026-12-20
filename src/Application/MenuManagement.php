@@ -6,6 +6,7 @@ namespace MenuMania\FreeCore\Application;
 
 use MenuMania\FreeCore\Contract\IdGenerator;
 use MenuMania\FreeCore\Contract\MenuRepository;
+use MenuMania\FreeCore\Contract\MenuRepositorySnapshot;
 use MenuMania\FreeCore\Domain\Category;
 use MenuMania\FreeCore\Domain\DomainValidationException;
 use MenuMania\FreeCore\Domain\Menu;
