@@ -54,13 +54,11 @@ $info = $backupManager->inspect($backupId);
 $backupManager->restore($backupId);
 \`\`\`
 
-Restore ابتدا کل backup را decode و اعتبارسنجی می‌کند. فقط پس از موفقیت کامل، Menu از constructorهای Domain ساخته و با \`MenuRepository::save\` ذخیره می‌شود. در نتیجه جایگزینی یک aggregate به تضمین اتمیک adapter repository متکی است. backup خراب یا checksum نامعتبر به repository اعمال نمی‌شود.
+Restore ابتدا کل backup را decode و اعتبارسنجی می‌کند، سپس revision فعلی منو را می‌خواند و بازیابی را با همان expected revision انجام می‌دهد. اگر منو وجود نداشته باشد، عملیات create-only است. اگر بین خواندن snapshot و commit، writer دیگری منو را تغییر دهد، `MenuConcurrencyException` رخ می‌دهد و restore نباید تغییر جدید را overwrite کند. backup خراب یا checksum نامعتبر به repository اعمال نمی‌شود؛ restore نیز retry خودکار ندارد.
 
 ## کنترل هم‌زمانی، قفل و اتمیک‌بودن
 
 بازیابی یک منو از قرارداد revision/CAS در `MenuRepository` استفاده می‌کند. عملیات restore صرفاً به atomic rename اکتفا نمی‌کند و فقط روی revision مشاهده‌شده commit می‌شود. اگر نویسندهٔ هم‌زمان جلوتر commit کرده باشد، restore با conflict متوقف می‌شود؛ اپراتور باید تصمیم آگاهانه بگیرد و عملیات را پس از مشاهدهٔ وضعیت تازه تکرار کند.
-
-
 
 - هر backup با lock اختصاصی خودش محافظت می‌شود.
 - فایل جدید ابتدا در فایل موقت همان پوشه نوشته می‌شود.
