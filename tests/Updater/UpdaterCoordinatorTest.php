@@ -169,6 +169,38 @@ final class UpdaterCoordinatorTest extends TestCase
         self::assertNull($this->journal->current());
     }
 
+    public function testRecoveryCleanupFailureKeepsJournalAndMaintenanceActive(): void
+    {
+        $this->releases->addRelease('2.0.0');
+        $this->releases->failDiscardInactiveRelease = true;
+        $started = $this->clock->now();
+        $this->journal->begin(new UpdaterJournalEntry(
+            'update-recovery',
+            '1.0.0',
+            '2.0.0',
+            UpdaterJournalEntry::PHASE_CREATED,
+            $started,
+            $started
+        ));
+
+        try {
+            $this->coordinator()->recover();
+            self::fail('A failed abandoned-release cleanup must not clear the journal.');
+        } catch (UpdaterException $exception) {
+            self::assertStringContainsString('cleanup failed', strtolower($exception->getMessage()));
+        }
+
+        self::assertTrue($this->gate->isActive());
+        self::assertNotNull($this->journal->current());
+        self::assertSame('/releases/2.0.0', $this->releases->findRelease('2.0.0'));
+
+        $this->releases->failDiscardInactiveRelease = false;
+        self::assertTrue($this->coordinator()->recover());
+        self::assertFalse($this->gate->isActive());
+        self::assertNull($this->releases->findRelease('2.0.0'));
+        self::assertNull($this->journal->current());
+    }
+
     public function testCompletesDataMigrationOnlyAfterBackupAndVerification(): void
     {
         $migration = new FakeMigrationForUpdater(
@@ -494,6 +526,7 @@ final class FakeReleaseManagerForUpdater implements ReleaseManager
     public ?string $active = null;
     public ?string $failActivationPath = null;
     public bool $failFindReleaseAfterPromotion = false;
+    public bool $failDiscardInactiveRelease = false;
 
     public function addRelease(string $version): void
     {
@@ -530,6 +563,9 @@ final class FakeReleaseManagerForUpdater implements ReleaseManager
 
     public function discardInactiveRelease(string $releasePath): void
     {
+        if ($this->failDiscardInactiveRelease) {
+            throw new UpdaterException('Simulated inactive release cleanup failure.');
+        }
         if ($this->active === $releasePath) {
             throw new UpdaterException('The active release cannot be discarded.');
         }
