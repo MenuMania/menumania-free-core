@@ -8,8 +8,9 @@ use MenuMania\FreeCore\Domain\Ticket;
 
 /**
  * Persistence boundary for a complete Ticket aggregate and its append-only history.
- * Implementations must scope operations to the authenticated host context and
- * atomically compare the expected revision before persisting an aggregate.
+ * The host must scope calls to the authenticated context. Implementations must
+ * atomically compare the expected revision before persisting an aggregate and
+ * must reject any update that edits or removes an existing message.
  */
 interface TicketRepository
 {

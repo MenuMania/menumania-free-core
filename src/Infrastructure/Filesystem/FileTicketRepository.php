@@ -7,7 +7,6 @@ namespace MenuMania\FreeCore\Infrastructure\Filesystem;
 use DateTimeImmutable;
 use JsonException;
 use MenuMania\FreeCore\Contract\TicketConcurrencyException;
-use MenuMania\FreeCore\Contract\TicketHistoryMutationException;
 use MenuMania\FreeCore\Contract\TicketRepository;
 use MenuMania\FreeCore\Contract\TicketRepositorySnapshot;
 use MenuMania\FreeCore\Domain\Ticket;
@@ -98,9 +97,6 @@ final class FileTicketRepository implements TicketRepository
                 $current = $this->readStoredTicket($targetPath, $ticketId);
                 if ($current->revision() !== $expectedRevision || $expectedRevision === PHP_INT_MAX) {
                     throw new TicketConcurrencyException();
-                }
-                if (!$this->preservesAppendOnlyHistory($current->ticket(), $ticket)) {
-                    throw new TicketHistoryMutationException();
                 }
                 $nextRevision = $expectedRevision + 1;
             }
@@ -328,45 +324,6 @@ final class FileTicketRepository implements TicketRepository
         } catch (Throwable $exception) {
             throw new FileTicketRepositoryException('The stored ticket data is invalid.', 0, $exception);
         }
-    }
-
-    private function preservesAppendOnlyHistory(Ticket $current, Ticket $updated): bool
-    {
-        $previousMessages = $current->messages();
-        $updatedMessages = $updated->messages();
-        if (count($updatedMessages) < count($previousMessages)) {
-            return false;
-        }
-
-        foreach ($previousMessages as $index => $previous) {
-            $candidate = $updatedMessages[$index] ?? null;
-            if (!$candidate instanceof TicketMessage || !$this->sameMessage($previous, $candidate)) {
-                return false;
-            }
-        }
-
-        return true;
-    }
-
-    private function sameMessage(TicketMessage $left, TicketMessage $right): bool
-    {
-        if (
-            $left->id() !== $right->id()
-            || $left->ticketId() !== $right->ticketId()
-            || $left->authorReference() !== $right->authorReference()
-            || $left->body() !== $right->body()
-            || $left->createdAt()->format('Y-m-d\\TH:i:s.uP') !== $right->createdAt()->format('Y-m-d\\TH:i:s.uP')
-        ) {
-            return false;
-        }
-
-        $leftDiagnostics = $left->diagnostics();
-        $rightDiagnostics = $right->diagnostics();
-        if ($leftDiagnostics === null || $rightDiagnostics === null) {
-            return $leftDiagnostics === null && $rightDiagnostics === null;
-        }
-
-        return $leftDiagnostics->values() === $rightDiagnostics->values();
     }
 
     private function decodeDate(string $value): DateTimeImmutable

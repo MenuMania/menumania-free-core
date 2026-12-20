@@ -6,6 +6,7 @@ namespace MenuMania\FreeCore\Tests\Infrastructure\Filesystem;
 
 use DateTimeImmutable;
 use MenuMania\FreeCore\Contract\TicketConcurrencyException;
+use MenuMania\FreeCore\Contract\TicketHistoryMutationException;
 use MenuMania\FreeCore\Domain\Ticket;
 use MenuMania\FreeCore\Domain\TicketDiagnosticContext;
 use MenuMania\FreeCore\Domain\TicketMessage;
@@ -187,7 +188,7 @@ final class FileTicketRepositoryTest extends TestCase
         try {
             $repository->save($withoutHistory, 1);
             self::fail('Existing messages must not be removed.');
-        } catch (\\MenuMania\\FreeCore\\Contract\\TicketHistoryMutationException $exception) {
+        } catch (TicketHistoryMutationException $exception) {
             self::assertSame('Existing ticket messages are append-only.', $exception->getMessage());
         }
 
@@ -210,7 +211,7 @@ final class FileTicketRepositoryTest extends TestCase
         try {
             $repository->save($mutatedHistory, 1);
             self::fail('Existing messages must not be edited.');
-        } catch (\\MenuMania\\FreeCore\\Contract\\TicketHistoryMutationException $exception) {
+        } catch (TicketHistoryMutationException $exception) {
             self::assertSame('Existing ticket messages are append-only.', $exception->getMessage());
         }
 

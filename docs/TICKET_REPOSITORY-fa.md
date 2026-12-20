@@ -10,11 +10,11 @@ FileTicketRepository یک پیاده‌سازی محلی و اختیاری از 
 
 میزبان باید پوشه را پیش از ساخت adapter ایجاد کند. پوشه باید writable برای فرایند برنامه، خصوصی و خارج از web root باشد:
 
-~~~php
+\`\`\`php
 $ticketRepository = new FileTicketRepository(
     '/var/lib/menumania/private-tickets'
 );
-~~~
+\`\`\`
 
 adapter پوشه را ایجاد نمی‌کند. میزبان مسئول مالکیت سیستم‌عامل، مجوزهای پوشه، احراز هویت، authorization و محدودسازی دسترسی به context مجاز است.
 
@@ -38,7 +38,7 @@ findById یک TicketRepositorySnapshot برمی‌گرداند که شامل Tic
 - تمام فیلدهای Ticket، وضعیت، زمان‌ها، ترتیب پیام‌ها و diagnostic metadata مجاز ذخیره می‌شوند.
 - زمان‌ها با microsecond و offset صریح ذخیره می‌شوند.
 - decode دقیق است: schema ناشناخته، کلید/نوع نامعتبر، JSON خراب، شناسهٔ ناهماهنگ، تاریخ نامعتبر و invariant نقض‌شده رد می‌شوند.
-- پیام‌ها به همان ترتیب append در aggregate باقی می‌مانند؛ adapter در update بررسی می‌کند پیام‌های قبلی بدون تغییر و به همان ترتیب در ابتدای تاریخچه حفظ شده باشند. حذف یا ویرایش پیام با TicketHistoryMutationException رد می‌شود.
+- پیام‌ها به همان ترتیب append در aggregate باقی می‌مانند؛ هیچ API ویرایش یا حذف پیام اضافه نشده است.
 - نوشتن در فایل موقت همان پوشه، با مجوز 0600، write کامل، flush و rename انجام می‌شود.
 - lock انحصاری در کل مقایسهٔ revision و جایگزینی نگه داشته می‌شود. rename اتمیک بودن visibility را فراهم می‌کند، نه تضمین durability در قطع برق.
 - symlink برای فایل داده و lock رد می‌شود و هنگام خواندن تطبیق inode/device فایل بازشده با مسیر بررسی می‌شود.
