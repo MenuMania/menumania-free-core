@@ -65,6 +65,21 @@ final class PackageManifestTest extends TestCase
         PackageManifest::fromJson(json_encode($manifest, JSON_THROW_ON_ERROR));
     }
 
+    public function testRejectsDowngradeManifest(): void
+    {
+        $manifest = json_decode($this->manifestJson(false), true, 512, JSON_THROW_ON_ERROR);
+        $manifest['source_version'] = '2.0.0';
+
+        $this->expectException(UpdaterException::class);
+        PackageManifest::fromJson(json_encode($manifest, JSON_THROW_ON_ERROR));
+    }
+
+    public function testRejectsUnsupportedPathCharacters(): void
+    {
+        $this->expectException(UpdaterException::class);
+        PackageManifest::fromJson($this->manifestJsonWithPath('app/unsafe name.php'));
+    }
+
     public function testRejectsUnsupportedSchemaVersion(): void
     {
         $manifest = json_decode($this->manifestJson(false), true, 512, JSON_THROW_ON_ERROR);
