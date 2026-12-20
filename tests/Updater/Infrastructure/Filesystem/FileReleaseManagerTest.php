@@ -63,6 +63,7 @@ final class FileReleaseManagerTest extends TestCase
     {
         $stage = $this->manager->createStagingDirectory($id);
         file_put_contents($stage . '/release.txt', $id);
+        chmod($stage . '/release.txt', 0600);
         return $this->manager->promoteStagingDirectory($stage, $id);
     }
 
@@ -71,6 +72,7 @@ final class FileReleaseManagerTest extends TestCase
         $stage = $this->manager->createStagingDirectory('1.2.0');
         self::assertSame(0700, fileperms($stage) & 0777);
         file_put_contents($stage . '/app.php', 'release');
+        chmod($stage . '/app.php', 0600);
         $release = $this->manager->promoteStagingDirectory($stage, '1.2.0');
 
         self::assertSame(realpath($this->releases . '/1.2.0'), $release);
