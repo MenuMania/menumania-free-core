@@ -83,6 +83,26 @@ final class FileUpdaterLockTest extends TestCase
         }
     }
 
+
+    public function testRefusesToReleaseWhenLockPathWasReplaced(): void
+    {
+        $lock = new FileUpdaterLock($this->root);
+        $lock->acquire();
+        rename($this->root . '/updater.lock', $this->root . '/original.lock');
+        file_put_contents($this->root . '/updater.lock', '');
+        chmod($this->root . '/updater.lock', 0600);
+
+        try {
+            $lock->release();
+            self::fail('A replaced lock path must not be treated as the held lock inode.');
+        } catch (UpdaterException $exception) {
+            self::assertStringContainsString('path changed', $exception->getMessage());
+        }
+
+        self::assertTrue($lock->isHeld());
+        unset($lock);
+    }
+
     public function testRejectsSymlinkLockFile(): void
     {
         $target = $this->root . '/target';
