@@ -34,12 +34,17 @@ final class ZipPackageArchiveReader implements PackageArchiveReader
             throw new UpdaterException('The PHP ZIP extension is required to read update packages.');
         }
 
+        if (strpos($localPackagePath, '://') !== false) {
+            throw new UpdaterException('The update package must use a local filesystem path.');
+        }
         clearstatcache(true, $localPackagePath);
         $sourceStat = @lstat($localPackagePath);
+        $sourceReal = realpath($localPackagePath);
         if (
             $sourceStat === false
             || (($sourceStat['mode'] & 0170000) !== 0100000)
             || is_link($localPackagePath)
+            || $sourceReal === false
             || $sourceStat['size'] < 1
             || $sourceStat['size'] > $this->maximumArchiveBytes
         ) {
