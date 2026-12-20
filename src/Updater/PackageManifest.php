@@ -77,6 +77,10 @@ final class PackageManifest
             }
         }
 
+        if (version_compare($data['target_version'], $data['source_version'], '<=')) {
+            throw new UpdaterException('The target application version must be newer than the source version.');
+        }
+
         if (preg_match('/^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$/D', $data['min_php_version']) !== 1) {
             throw new UpdaterException('The minimum PHP version is invalid.');
         }
@@ -204,6 +208,7 @@ final class PackageManifest
             || $path[0] === '/'
             || strpos($path, '\\') !== false
             || strpos($path, ':') !== false
+            || preg_match('/^[A-Za-z0-9._\\/-]+$/D', $path) !== 1
             || preg_match('/[\x00-\x1F\x7F]/', $path) === 1
         ) {
             throw new UpdaterException('An update manifest path is unsafe.');
