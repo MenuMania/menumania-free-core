@@ -154,6 +154,18 @@ final class UpdaterCoordinator
             $this->writePhase(UpdaterJournalEntry::PHASE_PREFLIGHTED);
 
             $this->maintenanceGate->enter($operationId);
+            if ($plan !== null) {
+                // Initial preflight ran before staging; repeat under the write
+                // barrier so no intervening merchant write can stale its result.
+                $this->assertVersionsMatch(
+                    $this->dataSchemaVersions->currentVersions(),
+                    $plan->sourceVersions(),
+                    'The current data schema changed before maintenance became quiescent.'
+                );
+                foreach ($plan->steps() as $step) {
+                    $migrationMap[$step->id()]->preflight();
+                }
+            }
             $backupReferences = $this->createAndVerifyBackups($plan);
             $this->writePhase(UpdaterJournalEntry::PHASE_BACKED_UP, null, $backupReferences);
 
