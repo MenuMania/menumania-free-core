@@ -116,6 +116,20 @@ final class FileReleaseManager implements ReleaseManager
 
     private static function removePrivateTree(string $directory): void
     {
+        clearstatcache(true, $directory);
+        $directoryStat = @lstat($directory);
+        if (
+            $directoryStat === false
+            || (($directoryStat['mode'] & 0170000) !== 0040000)
+            || is_link($directory)
+            || (($directoryStat['mode'] & 0077) !== 0)
+        ) {
+            throw new UpdaterException('A staging subdirectory is unsafe during cleanup.');
+        }
+        if (($directoryStat['mode'] & 0200) === 0 && !@chmod($directory, 0700)) {
+            throw new UpdaterException('A read-only staging directory could not be made removable.');
+        }
+
         $entries = @scandir($directory);
         if ($entries === false) {
             throw new UpdaterException('A staging directory could not be inspected during cleanup.');
@@ -134,9 +148,6 @@ final class FileReleaseManager implements ReleaseManager
 
             $type = $stat['mode'] & 0170000;
             if ($type === 0040000) {
-                if (($stat['mode'] & 0077) !== 0) {
-                    throw new UpdaterException('A staging subdirectory has unsafe permissions.');
-                }
                 self::removePrivateTree($path);
                 if (!@rmdir($path)) {
                     throw new UpdaterException('A staging subdirectory could not be removed.');
@@ -147,8 +158,103 @@ final class FileReleaseManager implements ReleaseManager
             if ($type !== 0100000 || (($stat['mode'] & 0077) !== 0) || $stat['nlink'] !== 1) {
                 throw new UpdaterException('A staging file is not a private regular file.');
             }
+            if (($stat['mode'] & 0200) === 0 && !@chmod($path, 0600)) {
+                throw new UpdaterException('A read-only staging file could not be made removable.');
+            }
             if (!@unlink($path)) {
                 throw new UpdaterException('A staging file could not be removed.');
+            }
+        }
+    }
+
+    private static function freezePrivateTree(string $directory): void
+    {
+        clearstatcache(true, $directory);
+        $directoryStat = @lstat($directory);
+        if (
+            $directoryStat === false
+            || (($directoryStat['mode'] & 0170000) !== 0040000)
+            || is_link($directory)
+            || (($directoryStat['mode'] & 0077) !== 0)
+        ) {
+            throw new UpdaterException('A release directory is unsafe before it can be frozen.');
+        }
+
+        $entries = @scandir($directory);
+        if ($entries === false) {
+            throw new UpdaterException('A release directory could not be inspected before promotion.');
+        }
+        foreach ($entries as $entry) {
+            if ($entry === '.' || $entry === '..') {
+                continue;
+            }
+            $path = $directory . DIRECTORY_SEPARATOR . $entry;
+            clearstatcache(true, $path);
+            $stat = @lstat($path);
+            if ($stat === false || is_link($path) || (($stat['mode'] & 0077) !== 0)) {
+                throw new UpdaterException('A release entry is linked or not private.');
+            }
+
+            $type = $stat['mode'] & 0170000;
+            if ($type === 0040000) {
+                self::freezePrivateTree($path);
+                continue;
+            }
+            if ($type !== 0100000 || $stat['nlink'] !== 1) {
+                throw new UpdaterException('A release contains a special or hard-linked filesystem entry.');
+            }
+            if (!@chmod($path, 0400)) {
+                throw new UpdaterException('A release file could not be made read-only.');
+            }
+        }
+
+        if (!@chmod($directory, 0500)) {
+            throw new UpdaterException('A release directory could not be made read-only.');
+        }
+    }
+
+    private static function assertReadOnlyTree(string $directory): void
+    {
+        clearstatcache(true, $directory);
+        $stat = @lstat($directory);
+        if (
+            $stat === false
+            || (($stat['mode'] & 0170000) !== 0040000)
+            || is_link($directory)
+            || (($stat['mode'] & 0077) !== 0)
+            || (($stat['mode'] & 0200) !== 0)
+            || (($stat['mode'] & 0500) !== 0500)
+        ) {
+            throw new UpdaterException('A versioned release directory is not private and read-only.');
+        }
+
+        $entries = @scandir($directory);
+        if ($entries === false) {
+            throw new UpdaterException('A versioned release directory cannot be inspected.');
+        }
+        foreach ($entries as $entry) {
+            if ($entry === '.' || $entry === '..') {
+                continue;
+            }
+            $path = $directory . DIRECTORY_SEPARATOR . $entry;
+            clearstatcache(true, $path);
+            $child = @lstat($path);
+            if ($child === false || is_link($path) || (($child['mode'] & 0077) !== 0)) {
+                throw new UpdaterException('A versioned release contains a linked or non-private entry.');
+            }
+
+            $type = $child['mode'] & 0170000;
+            if ($type === 0040000) {
+                self::assertReadOnlyTree($path);
+                continue;
+            }
+            if (
+                $type !== 0100000
+                || $child['nlink'] !== 1
+                || (($child['mode'] & 0200) !== 0)
+                || (($child['mode'] & 0400) !== 0400)
+            ) {
+                throw new UpdaterException('A versioned release file is not a private read-only regular file.');
             }
         }
     }
@@ -175,6 +281,7 @@ final class FileReleaseManager implements ReleaseManager
         if (@lstat($destination) !== false) {
             throw new UpdaterException('The target release directory already exists.');
         }
+        self::freezePrivateTree($source);
         if (!@rename($source, $destination)) {
             throw new UpdaterException('The staged release could not be promoted atomically.');
         }
@@ -197,6 +304,7 @@ final class FileReleaseManager implements ReleaseManager
             throw new UpdaterException('The promoted release directory failed verification.');
         }
 
+        self::assertReadOnlyTree($promoted);
         return $promoted;
     }
 
@@ -226,6 +334,7 @@ final class FileReleaseManager implements ReleaseManager
             throw new UpdaterException('The requested versioned release path is unsafe.');
         }
 
+        self::assertReadOnlyTree($real);
         return $real;
     }
 
@@ -265,6 +374,7 @@ final class FileReleaseManager implements ReleaseManager
             throw new UpdaterException('The active release pointer does not reference a valid versioned release.');
         }
 
+        self::assertReadOnlyTree($target);
         return $target;
     }
 
@@ -283,6 +393,8 @@ final class FileReleaseManager implements ReleaseManager
         ) {
             throw new UpdaterException('The requested active release is not a valid direct child of the release root.');
         }
+
+        self::assertReadOnlyTree($release);
 
         // Refuse to replace an unexpected regular file or a pointer escaping the release root.
         $this->activeRelease();
