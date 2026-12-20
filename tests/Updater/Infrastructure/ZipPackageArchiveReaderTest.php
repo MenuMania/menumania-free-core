@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace MenuMania\\FreeCore\\Tests\\Updater\\Infrastructure;
+namespace MenuMania\FreeCore\Tests\Updater\Infrastructure;
 
-use MenuMania\\FreeCore\\Updater\\Infrastructure\\ZipPackageArchiveReader;
-use MenuMania\\FreeCore\\Updater\\PackageManifest;
-use MenuMania\\FreeCore\\Updater\\UpdaterException;
-use PHPUnit\\Framework\\TestCase;
+use MenuMania\FreeCore\Updater\Infrastructure\ZipPackageArchiveReader;
+use MenuMania\FreeCore\Updater\PackageManifest;
+use MenuMania\FreeCore\Updater\UpdaterException;
+use PHPUnit\Framework\TestCase;
 use ZipArchive;
 
 final class ZipPackageArchiveReaderTest extends TestCase
@@ -36,9 +36,9 @@ final class ZipPackageArchiveReaderTest extends TestCase
         if (!isset($this->root) || !is_dir($this->root)) {
             return;
         }
-        $iterator = new \\RecursiveIteratorIterator(
-            new \\RecursiveDirectoryIterator($this->root, \\FilesystemIterator::SKIP_DOTS),
-            \\RecursiveIteratorIterator::CHILD_FIRST
+        $iterator = new \RecursiveIteratorIterator(
+            new \RecursiveDirectoryIterator($this->root, \FilesystemIterator::SKIP_DOTS),
+            \RecursiveIteratorIterator::CHILD_FIRST
         );
         foreach ($iterator as $item) {
             $item->isDir() && !$item->isLink() ? @rmdir($item->getPathname()) : @unlink($item->getPathname());
