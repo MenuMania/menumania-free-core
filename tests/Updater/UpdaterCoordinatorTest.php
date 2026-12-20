@@ -133,6 +133,42 @@ final class UpdaterCoordinatorTest extends TestCase
         self::assertTrue($this->reader->snapshot->closed);
     }
 
+    public function testCleansPromotedReleaseWhenPostPromotionVerificationFails(): void
+    {
+        $this->releases->failFindReleaseAfterPromotion = true;
+
+        try {
+            $this->coordinator()->update('/local/package.zip', $this->manifestJson(), 'valid', []);
+            self::fail('A failed promoted-release verification must abort the update.');
+        } catch (UpdaterException $exception) {
+            self::assertSame('Simulated promoted release lookup failure.', $exception->getMessage());
+        }
+
+        self::assertNull($this->releases->findRelease('2.0.0'));
+        self::assertSame('/releases/1.0.0', $this->releases->activeRelease());
+        self::assertFalse($this->gate->isActive());
+        self::assertNull($this->journal->current());
+    }
+
+    public function testRecoveryDiscardsInactiveReleasePromotedBeforeInterruption(): void
+    {
+        $this->releases->addRelease('2.0.0');
+        $started = $this->clock->now();
+        $this->journal->begin(new UpdaterJournalEntry(
+            'update-recovery',
+            '1.0.0',
+            '2.0.0',
+            UpdaterJournalEntry::PHASE_CREATED,
+            $started,
+            $started
+        ));
+
+        self::assertTrue($this->coordinator()->recover());
+        self::assertNull($this->releases->findRelease('2.0.0'));
+        self::assertSame('/releases/1.0.0', $this->releases->activeRelease());
+        self::assertNull($this->journal->current());
+    }
+
     public function testCompletesDataMigrationOnlyAfterBackupAndVerification(): void
     {
         $migration = new FakeMigrationForUpdater(
@@ -457,6 +493,7 @@ final class FakeReleaseManagerForUpdater implements ReleaseManager
     public array $releases = [];
     public ?string $active = null;
     public ?string $failActivationPath = null;
+    public bool $failFindReleaseAfterPromotion = false;
 
     public function addRelease(string $version): void
     {
@@ -484,7 +521,22 @@ final class FakeReleaseManagerForUpdater implements ReleaseManager
 
     public function findRelease(string $releaseId): ?string
     {
+        if ($this->failFindReleaseAfterPromotion && isset($this->releases[$releaseId])) {
+            $this->failFindReleaseAfterPromotion = false;
+            throw new UpdaterException('Simulated promoted release lookup failure.');
+        }
         return $this->releases[$releaseId] ?? null;
+    }
+
+    public function discardInactiveRelease(string $releasePath): void
+    {
+        if ($this->active === $releasePath) {
+            throw new UpdaterException('The active release cannot be discarded.');
+        }
+        $releaseId = array_search($releasePath, $this->releases, true);
+        if ($releaseId !== false) {
+            unset($this->releases[$releaseId]);
+        }
     }
 
     public function activeRelease(): ?string
