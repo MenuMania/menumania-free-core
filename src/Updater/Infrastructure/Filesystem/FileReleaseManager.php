@@ -123,6 +123,7 @@ final class FileReleaseManager implements ReleaseManager
             || (($directoryStat['mode'] & 0170000) !== 0040000)
             || is_link($directory)
             || (($directoryStat['mode'] & 0022) !== 0)
+            || (($directoryStat['mode'] & 07000) !== 0)
         ) {
             throw new UpdaterException('A staging subdirectory is unsafe during cleanup.');
         }
@@ -155,7 +156,7 @@ final class FileReleaseManager implements ReleaseManager
                 continue;
             }
 
-            if ($type !== 0100000 || (($stat['mode'] & 0022) !== 0) || $stat['nlink'] !== 1) {
+            if ($type !== 0100000 || (($stat['mode'] & 0022) !== 0) || (($stat['mode'] & 07000) !== 0) || $stat['nlink'] !== 1) {
                 throw new UpdaterException('A staging file is not a private regular file.');
             }
             if (($stat['mode'] & 0777) !== 0600 && !@chmod($path, 0600)) {
@@ -176,6 +177,7 @@ final class FileReleaseManager implements ReleaseManager
             || (($directoryStat['mode'] & 0170000) !== 0040000)
             || is_link($directory)
             || (($directoryStat['mode'] & 0077) !== 0)
+            || (($directoryStat['mode'] & 07000) !== 0)
         ) {
             throw new UpdaterException('A release directory is unsafe before it can be frozen.');
         }
@@ -191,7 +193,7 @@ final class FileReleaseManager implements ReleaseManager
             $path = $directory . DIRECTORY_SEPARATOR . $entry;
             clearstatcache(true, $path);
             $stat = @lstat($path);
-            if ($stat === false || is_link($path) || (($stat['mode'] & 0077) !== 0)) {
+            if ($stat === false || is_link($path) || (($stat['mode'] & 0077) !== 0) || (($stat['mode'] & 07000) !== 0)) {
                 throw new UpdaterException('A release entry is linked or not private.');
             }
 
@@ -221,7 +223,7 @@ final class FileReleaseManager implements ReleaseManager
             $stat === false
             || (($stat['mode'] & 0170000) !== 0040000)
             || is_link($directory)
-            || (($stat['mode'] & 0022) !== 0)
+            || (($stat['mode'] & 0222) !== 0)
             || (($stat['mode'] & 07000) !== 0)
             || (($stat['mode'] & 0555) !== 0555)
         ) {
@@ -239,7 +241,7 @@ final class FileReleaseManager implements ReleaseManager
             $path = $directory . DIRECTORY_SEPARATOR . $entry;
             clearstatcache(true, $path);
             $child = @lstat($path);
-            if ($child === false || is_link($path) || (($child['mode'] & 0022) !== 0) || (($child['mode'] & 07000) !== 0)) {
+            if ($child === false || is_link($path) || (($child['mode'] & 0222) !== 0) || (($child['mode'] & 07000) !== 0)) {
                 throw new UpdaterException('A versioned release contains a linked or non-private entry.');
             }
 
@@ -251,7 +253,7 @@ final class FileReleaseManager implements ReleaseManager
             if (
                 $type !== 0100000
                 || $child['nlink'] !== 1
-                || (($child['mode'] & 0022) !== 0)
+                || (($child['mode'] & 0222) !== 0)
                 || (($child['mode'] & 07000) !== 0)
                 || (($child['mode'] & 0444) !== 0444)
             ) {
