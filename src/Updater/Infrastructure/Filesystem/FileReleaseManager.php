@@ -104,6 +104,11 @@ final class FileReleaseManager implements ReleaseManager
             throw new UpdaterException('The staged release could not be promoted atomically.');
         }
 
+        return $this->verifyPromotedDirectory($destination);
+    }
+
+    private function verifyPromotedDirectory(string $destination): string
+    {
         $promoted = realpath($destination);
         $promotedStat = @lstat($destination);
         if (
