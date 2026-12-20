@@ -424,7 +424,6 @@ final class FileMenuRepository implements MenuRepository
             || $openedStat['dev'] !== $pathStat['dev']
             || $openedStat['nlink'] !== 1
             || $pathStat['nlink'] !== 1
-            || is_link($path)
         ) {
             fclose($stream);
             throw new FileMenuRepositoryException('The menu lock file is unsafe.');
@@ -449,7 +448,6 @@ final class FileMenuRepository implements MenuRepository
             || $securedStat['nlink'] !== 1
             || $securedPathStat['nlink'] !== 1
             || (($securedPathStat['mode'] & 0777) !== 0600)
-            || is_link($path)
         ) {
             fclose($stream);
             throw new FileMenuRepositoryException('The menu lock file changed while securing its permissions.');
