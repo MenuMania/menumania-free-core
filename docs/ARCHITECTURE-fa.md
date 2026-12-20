@@ -18,17 +18,20 @@
 - Guest UI: منوی عمومی مهمان، نمایش وضعیت/موجودی و یادداشت سفارش محلی در مرورگر.
 - Support/Ticketing: مدل Ticket و TicketMessage، چرخهٔ وضعیت مصوب، diagnostic allowlist و قرارداد persistence؛ UI/transport/provider عملیاتی به میزبان وابسته‌اند.
 
-### 2.2 Adapterهای موجود در Core
-- `FileMenuRepository`: ذخیرهٔ aggregate کامل Menu در JSON نسخه‌دار با lock، atomic rename و optimistic concurrency/revision compare-and-swap.
+### 2.2 Adapterها و workflowهای موجود در Core
+- `FileMenuRepository`: ذخیرهٔ aggregate کامل Menu در JSON نسخه‌دار با lock، atomic rename، optimistic concurrency/revision compare-and-swap و هماهنگی lifecycle رسانه.
 - `FileMenuBackupManager`: backup و restore اعتبارسنجی‌شده برای یک Menu در هر بار؛ بایت‌های media و Ticket خارج از backup هستند.
-- `FileMediaStorage`: ذخیره/بازیابی/حذف بایت رسانه با MIME allowlist، opaque reference و مسیر خصوصی.
+- `FileMediaStorage`: ذخیره/بازیابی/حذف بایت رسانه با MIME allowlist، opaque reference و مسیر خصوصی؛ با تزریق repository، uploadهای هنوز متصل‌نشده نیز در retention ثبت می‌شوند.
+- `MediaRetentionRepository` و `MediaRetentionCleanup`: قرارداد و workflow پاک‌سازی رسانه‌های بدون ارجاع؛ `FileMenuRepository` پیاده‌سازی هماهنگ‌شدهٔ آن را با lock سراسری و metadata پایدار ارائه می‌کند.
 - `FileTicketRepository`: persistence فایل‌محور تیکت با revision check، lock و حفظ append-only history.
 - `UpdaterCoordinator` و adapterهای فایل‌محور updater: signed local ZIP، manifest Ed25519، staging/release activation، journal، migration orchestration و recovery primitives.
 
 ### 2.3 Adapterهای محیطی که میزبان باید ارائه کند
 - Identity/session/access، authentication، authorization، CSRF و tenant/cafe scoping.
 - HTTP endpoints و اتصال امن UI به Application services.
-- media upload ingress، دسترسی به بایت/URL عمومی، CDN، اسکن/پردازش و پاک‌سازی فایل یتیم.
+- media upload ingress، دسترسی به بایت/URL عمومی، CDN، اسکن/پردازش و پاک‌سازی فایل‌های ناقص مربوط به درخواست‌های آپلود.
+- زمان‌بندی و اجرای دوره‌ای `MediaRetentionCleanup::run()`؛ Core workflow و سیاست retention را ارائه می‌کند اما scheduler/daemon ندارد.
+- اتصال تمام writerها به همان repository و directory رسانه/منو؛ نوشتن مستقیم فایل‌های Menu خارج از repository پشتیبانی نمی‌شود.
 - ticket transport/provider، notification و فعال‌سازی اختیاری پشتیبانی.
 - middleware که maintenance marker را روی تمام writeهای میزبان enforce کند و quiescence واقعی فراهم کند.
 - adapterهای واقعی schema/data migration، backup/restore و release health check برای هر deployment.
@@ -68,9 +71,12 @@
 - Core به DB یا filesystem خاص وابسته نیست؛ File* adapterها اختیاری‌اند.
 - adapter میزبان مسئول tenant context و authorization در تمام خواندن/نوشتن‌هاست.
 - MediaStorage reference opaque برمی‌گرداند و مسیر فیزیکی را افشا نمی‌کند.
-- نوع واقعی محتوا، محدودیت اندازه، مجوز دسترسی، نگهداری خارج از web root و پاک‌سازی فایل یتیم در adapter/میزبان پیاده می‌شود.
-- حذف رسانه از طریق MediaStorage ممکن است؛ retention و زمان‌بندی حذف یک‌هفته‌ای در این repo پیاده نشده و باید در میزبان/worker پیاده شود.
-- backup منو فقط opaque mediaReference را نگه می‌دارد؛ بایت رسانه را backup نمی‌کند.
+- نوع واقعی محتوا، محدودیت اندازه، مجوز دسترسی، نگهداری خارج از web root و کنترل دسترسی به فایل در adapter/میزبان پیاده می‌شود.
+- سیاست هفت‌روزهٔ retention در Core تعریف شده است: `MediaRetentionRepository` تغییر ارجاع‌ها را با save/restore منو هماهنگ می‌کند و `MediaRetentionCleanup` پس از 604800 ثانیه از بازنشستگی، حذف رسانهٔ بدون ارجاع را درخواست می‌کند.
+- `FileMenuRepository` این قرارداد را با lock هماهنگی سراسری و metadata پایدار پیاده می‌کند؛ `FileMediaStorage` در صورت تزریق همان repository، uploadهای هنوز متصل‌نشده را از زمان ذخیره ثبت می‌کند. همهٔ writerهای نصب باید از همان repository/directory مشترک استفاده کنند.
+- تا وقتی هر Menu جاری به رسانه ارجاع دارد، حتی اگر Menu/Category/Item غیرفعال باشد، رسانه فعال محسوب می‌شود. قطع آخرین ارجاع زمان بازنشستگی را ثبت می‌کند؛ ارجاع مجدد آن را لغو می‌کند. Backupهای قدیمی retention را تمدید نمی‌کنند.
+- میزبان باید `MediaRetentionCleanup::run()` را دوره‌ای اجرا کند؛ Core scheduler یا daemon ندارد. adapterهای دیگر باید قرارداد retention و هماهنگی معادل را پیاده کنند.
+- backup منو فقط opaque mediaReference را نگه می‌دارد؛ بایت رسانه را backup نمی‌کند. پس از restore یک backup قدیمی ممکن است reference وجود داشته باشد ولی فایل رسانه دیگر موجود نباشد؛ `retrieve()` مقدار `null` می‌دهد و UI باید placeholder تصویر ناموجود را نمایش دهد.
 
 ## 6. امنیت
 - Core نباید secret نگهداری یا log کند.
@@ -94,12 +100,15 @@
 - [x] UI مشترک پنل کافه و منوی مهمان استاتیک با یادداشت محلی.
 - [x] دامنه و workflow تیکتینگ، قرارداد repository و adapter فایل‌محور revision-checked.
 - [x] adapter فایل‌محور Menu، backup/restore per-menu و media storage.
+- [x] قرارداد و workflow retention هفت‌روزه در Core، هماهنگی FileMenuRepository/FileMediaStorage و تست‌های lifecycle رسانه.
 - [x] signed ZIP updater، release/journal/maintenance primitives، migration orchestration و recovery در سطح Core.
 - [ ] اتصال HTTP request/middleware میزبان به MaintenanceGate و تضمین quiescence واقعی.
 - [ ] پیاده‌سازی adapterهای واقعی deployment برای schema/data migration، backup/restore، health check، ACL/UID و provision کردن کلید عمومی/allowlist.
+- [ ] زمان‌بندی cleanup رسانه و اتصال تمام writerهای میزبان به repository مشترک؛ پیاده‌سازی upload ingress و پاک‌سازی فایل‌های ناقص در میزبان.
 - [ ] پیاده‌سازی Cloud adapters و tenant isolation اجرایی، OTP، onboarding، مدارک و super-admin در مخزن Cloud.
-- [ ] پیاده‌سازی media retention worker مطابق سیاست حذف پس از یک هفته و پاک‌سازی orphan/incomplete upload در میزبان.
 - [ ] ممیزی نهایی امنیتی و چک‌لیست دستی مالک؛ هیچ deployment یا انتشار بدون مجوز جداگانه.
 
 ## 9. وضعیت فعلی و محدودیت ادعا
-قابلیت‌های علامت‌خورده در بخش ۸ در Core پیاده‌سازی شده‌اند؛ جزئیات و تست هرکدام در docs تخصصی و PRهای mergeشده ثبت شده است. CI روی main پس از merge شدن PR #39 سبز است. این موضوع به معنی نسخهٔ منتشرشده، deployment آماده، ممیزی شخص ثالث یا تست دستی نیست. موارد باز این سند به host/deployment profile یا محصول Cloud تعلق دارند و نباید با کد عمومی Core مخلوط شوند.
+آخرین خط مبنای main در این بازبینی `48be1dca3d2d68e0705b95d18f3d2de337ebfe95` است. CI روی همین SHA، run `50597702227`، با هر ۸ job موفق شده است: PHP 8.0–8.3، Node 20، PHPStan، coverage و Gitleaks. PRهای #49 و #50 روی main ادغام شده‌اند و ممیزی یکپارچهٔ Core در Issue #40 پس از ثبت گزارش نهایی بسته شده است.
+
+این وضعیت به معنی نسخهٔ منتشرشده، deployment آماده، ممیزی شخص ثالث یا تست دستی نیست. موارد باز این سند به host/deployment profile یا محصول Cloud تعلق دارند و نباید با کد عمومی Core مخلوط شوند.
