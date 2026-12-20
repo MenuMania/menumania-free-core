@@ -224,6 +224,44 @@ final class FileMediaStorageTest extends TestCase
         $this->storage->retrieve($reference);
     }
 
+    public function testRejectsStoredMediaWithPermissivePermissions(): void
+    {
+        $reference = $this->storage->store($this->png(), 'image/png');
+        chmod($this->mediaPath($reference), 0644);
+
+        $this->expectException(FileMediaStorageException::class);
+        $this->storage->retrieve($reference);
+    }
+
+    public function testRejectsHardLinkedMediaFile(): void
+    {
+        $reference = $this->storage->store($this->png(), 'image/png');
+        $outside = tempnam(sys_get_temp_dir(), 'menumania-media-hardlink-');
+        if ($outside === false) {
+            self::fail('Unable to allocate hard-link test path.');
+        }
+        unlink($outside);
+        if (!@link($this->mediaPath($reference), $outside)) {
+            self::markTestSkipped('Hard links are not available in this environment.');
+        }
+
+        try {
+            $this->expectException(FileMediaStorageException::class);
+            $this->storage->retrieve($reference);
+        } finally {
+            unlink($outside);
+        }
+    }
+
+    public function testDeleteRejectsMediaWithPermissivePermissions(): void
+    {
+        $reference = $this->storage->store($this->png(), 'image/png');
+        chmod($this->mediaPath($reference), 0644);
+
+        $this->expectException(FileMediaStorageException::class);
+        $this->storage->delete($reference);
+    }
+
     private function png(): string
     {
         $bytes = base64_decode(

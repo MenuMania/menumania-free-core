@@ -216,6 +216,10 @@ final class FileMenuRepository implements MenuRepository
                 $openedStat === false
                 || $pathStat === false
                 || (($openedStat['mode'] & 0170000) !== 0100000)
+                || (($openedStat['mode'] & 0777) !== 0600)
+                || (($pathStat['mode'] & 0777) !== 0600)
+                || $openedStat['nlink'] !== 1
+                || $pathStat['nlink'] !== 1
                 || $openedStat['ino'] !== $pathStat['ino']
                 || $openedStat['dev'] !== $pathStat['dev']
             ) {

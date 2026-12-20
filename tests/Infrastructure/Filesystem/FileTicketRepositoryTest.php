@@ -346,6 +346,28 @@ final class FileTicketRepositoryTest extends TestCase
         new FileTicketRepository($this->directory . DIRECTORY_SEPARATOR . 'missing');
     }
 
+    public function testRejectsHardLinkedTicketFile(): void
+    {
+        $repository = new FileTicketRepository($this->directory);
+        $ticket = $this->ticket('ticket-hardlink');
+        $repository->save($ticket, null);
+        $outside = tempnam(sys_get_temp_dir(), 'menumania-ticket-hardlink-');
+        if ($outside === false) {
+            self::fail('Unable to allocate hard-link test path.');
+        }
+        unlink($outside);
+        if (!@link($this->dataPath($ticket->id()), $outside)) {
+            self::markTestSkipped('Hard links are not available in this environment.');
+        }
+
+        try {
+            $this->expectException(FileTicketRepositoryException::class);
+            $repository->findById($ticket->id());
+        } finally {
+            unlink($outside);
+        }
+    }
+
     private function ticket(string $id = 'ticket-1'): Ticket
     {
         $createdAt = new DateTimeImmutable('2026-12-20T01:02:03.123456+00:00');
