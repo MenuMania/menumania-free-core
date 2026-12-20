@@ -1,0 +1,67 @@
+name: Create first Core version tag
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_tag_creation:
+        description: "Confirm creation of the annotated v0.1.0 tag on the approved Core baseline"
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  create-tag:
+    name: Create approved v0.1.0 tag
+    if: github.ref == 'refs/heads/main' && inputs.confirm_tag_creation == true
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout approved baseline
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: true
+
+      - name: Verify exact target and tag absence
+        shell: bash
+        env:
+          EXPECTED_SHA: "aae39d9ae27c9e5c1feffedc7ccbcc4a4b56095f"
+          TAG_NAME: "v0.1.0"
+        run: |
+          set -euo pipefail
+          git fetch origin main --tags
+          actual_main="$(git rev-parse origin/main)"
+          if [[ "$actual_main" != "$EXPECTED_SHA" ]]; then
+            echo "::error::main has moved; refusing to tag an unapproved commit."
+            exit 1
+          fi
+          if git show-ref --verify --quiet "refs/tags/$TAG_NAME"; then
+            echo "::error::The requested tag already exists; refusing to replace it."
+            exit 1
+          fi
+          git cat-file -e "$EXPECTED_SHA^{commit}"
+
+      - name: Create and push annotated tag only
+        shell: bash
+        env:
+          EXPECTED_SHA: "aae39d9ae27c9e5c1feffedc7ccbcc4a4b56095f"
+          TAG_NAME: "v0.1.0"
+        run: |
+          set -euo pipefail
+          git tag -a "$TAG_NAME" "$EXPECTED_SHA" -m "MenuMania Core $TAG_NAME"
+          git push origin "refs/tags/$TAG_NAME"
+
+      - name: Verify created tag target
+        shell: bash
+        env:
+          EXPECTED_SHA: "aae39d9ae27c9e5c1feffedc7ccbcc4a4b56095f"
+          TAG_NAME: "v0.1.0"
+        run: |
+          set -euo pipefail
+          git fetch origin "refs/tags/$TAG_NAME:refs/tags/$TAG_NAME"
+          actual_target="$(git rev-parse "$TAG_NAME^{commit}")"
+          test "$actual_target" = "$EXPECTED_SHA"
+          echo "Verified $TAG_NAME -> $actual_target"
