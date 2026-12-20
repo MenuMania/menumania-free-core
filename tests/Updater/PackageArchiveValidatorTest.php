@@ -49,6 +49,30 @@ final class PackageArchiveValidatorTest extends TestCase
         self::assertTrue(true);
     }
 
+
+    public function testAcceptsNestedDirectoriesWithinHostAllowlist(): void
+    {
+        $manifest = PackageManifest::fromJson(json_encode([
+            'schema_version' => 1,
+            'package_id' => 'release-nested',
+            'source_version' => '1.0.0',
+            'target_version' => '2.0.0',
+            'min_php_version' => '8.0',
+            'files' => [
+                ['path' => 'src/sub/Updater.php', 'size' => 1, 'sha256' => hash('sha256', 'x')],
+            ],
+        ], JSON_THROW_ON_ERROR));
+
+        $entries = [
+            new PackageArchiveEntry('src', 'directory', 0, null),
+            new PackageArchiveEntry('src/sub', 'directory', 0, null),
+            new PackageArchiveEntry('src/sub/Updater.php', 'file', 1, hash('sha256', 'x')),
+        ];
+
+        (new PackageArchiveValidator())->validate($manifest, $entries, ['src/']);
+        self::assertTrue(true);
+    }
+
     public function testRejectsExtraArchiveFile(): void
     {
         $entries = $this->validEntries();
