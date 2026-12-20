@@ -195,7 +195,7 @@ ZIP reader به‌تنهایی release installer، pointer switch یا migration
 ## ۱۲. قفل سراسری فایل‌محور (برش فعلی)
 
 - قرارداد `UpdaterLock` عملیات `acquire()`، `release()` و `isHeld()` را تعریف می‌کند.
-- `FileUpdaterLock` فقط در دایرکتوری control از پیش provision شده با mode خصوصی کار می‌کند؛ lock file یک regular file با mode 0600 است و symlink/نوع نامعتبر رد می‌شود.
+- `FileUpdaterLock` فقط در دایرکتوری control از پیش provision شده با mode خصوصی کار می‌کند؛ lock file یک regular file با mode 0600 و `nlink=1` است و symlink/نوع نامعتبر رد می‌شود.
 - قفل با `flock(LOCK_EX | LOCK_NB)` گرفته می‌شود؛ اگر process دیگری lock را نگه داشته باشد، عملیات بدون انتظار fail می‌شود.
 - هویت inode فایل بازشده با مسیر روی دیسک تطبیق داده می‌شود؛ فایل lock پس از release حذف نمی‌شود، چون unlink کردن فایل flock می‌تواند processها را روی inodeهای متفاوت تقسیم کند.
 - handle تا `release()` یا پایان عمر object باز می‌ماند؛ `release()` در حالت آزاد idempotent است. همهٔ عملیات mutation updater باید همین lock identity را رعایت کنند.
