@@ -2,20 +2,20 @@
 
 declare(strict_types=1);
 
-namespace MenuMania\\FreeCore\\Updater\\Infrastructure;
+namespace MenuMania\FreeCore\Updater\Infrastructure;
 
-use MenuMania\\FreeCore\\Updater\\Contract\\PackageArchiveSnapshot;
-use MenuMania\\FreeCore\\Updater\\PackageArchiveEntry;
-use MenuMania\\FreeCore\\Updater\\PackageArchiveValidator;
-use MenuMania\\FreeCore\\Updater\\PackageManifest;
-use MenuMania\\FreeCore\\Updater\\UpdaterException;
+use MenuMania\FreeCore\Updater\Contract\PackageArchiveSnapshot;
+use MenuMania\FreeCore\Updater\PackageArchiveEntry;
+use MenuMania\FreeCore\Updater\PackageArchiveValidator;
+use MenuMania\FreeCore\Updater\PackageManifest;
+use MenuMania\FreeCore\Updater\UpdaterException;
 
 /**
  * Immutable private ZIP copy used for both inspection and extraction.
  */
 final class ZipPackageArchiveSnapshot implements PackageArchiveSnapshot
 {
-    private \\ZipArchive $archive;
+    private \ZipArchive $archive;
     private string $snapshotPath;
     /** @var PackageArchiveEntry[]|null */
     private ?array $cachedEntries = null;
@@ -23,7 +23,7 @@ final class ZipPackageArchiveSnapshot implements PackageArchiveSnapshot
     private array $fileIndexes = [];
     private bool $closed = false;
 
-    public function __construct(\\ZipArchive $archive, string $snapshotPath)
+    public function __construct(\ZipArchive $archive, string $snapshotPath)
     {
         $this->archive = $archive;
         $this->snapshotPath = $snapshotPath;
@@ -65,7 +65,7 @@ final class ZipPackageArchiveSnapshot implements PackageArchiveSnapshot
             }
             $seen[$collisionKey] = true;
 
-            if (!in_array($stat['comp_method'], [\\ZipArchive::CM_STORE, \\ZipArchive::CM_DEFLATE], true)) {
+            if (!in_array($stat['comp_method'], [\ZipArchive::CM_STORE, \ZipArchive::CM_DEFLATE], true)) {
                 throw new UpdaterException('The ZIP archive uses an unsupported compression method.');
             }
             if (isset($stat['encryption_method']) && $stat['encryption_method'] !== 0) {
@@ -82,7 +82,7 @@ final class ZipPackageArchiveSnapshot implements PackageArchiveSnapshot
             }
 
             $type = $isDirectory ? 'directory' : 'file';
-            if ($opsys === \\ZipArchive::OPSYS_UNIX) {
+            if ($opsys === \ZipArchive::OPSYS_UNIX) {
                 $unixType = ($attributes >> 16) & 0170000;
                 if ($unixType === 0120000) {
                     $type = 'symlink';
