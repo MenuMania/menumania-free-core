@@ -5,26 +5,34 @@
 ## جهت معماری
 
 - قابلیت‌های مشترک محصول، شامل دامنه، application use cases، منوی عمومی مهمان و پنل کاربر کافه، در همین مخزن توسعه می‌یابند.
-- تیکتینگ به‌صورت قابلیت و قرارداد مشترک در Core طراحی می‌شود؛ اتصال و فعال‌سازی سرویس پشتیبانی به adapter میزبان وابسته است.
-- Core به دیتابیس، filesystem، HTTP framework یا ارائه‌دهندهٔ ابری خاص وابستگی اجباری ندارد.
+- تیکتینگ به‌صورت دامنه و workflow مشترک در Core است؛ persistence فایل‌محور اختیاری موجود است، اما transport/provider و فعال‌سازی سرویس پشتیبانی به میزبان وابسته‌اند.
+- Core به دیتابیس، HTTP framework یا ارائه‌دهندهٔ ابری خاص وابستگی اجباری ندارد؛ پیاده‌سازی‌های filesystem در لایهٔ Infrastructure و قابل انتخاب‌اند.
 - نصب مستقل یک deployment profile از Core است؛ `menumania-free` دیگر مسیر توسعهٔ محصول مستقل نیست.
-- محصول Cloud از Core نسخه‌گذاری‌شده استفاده می‌کند و قابلیت‌های اختصاصی میزبانی را بیرون از Core نگه می‌دارد.
+- محصول Cloud باید از نسخهٔ ثابت و نسخه‌گذاری‌شدهٔ Core استفاده کند و قابلیت‌های اختصاصی میزبانی را بیرون از Core نگه دارد.
 
 ## مرز قابلیت‌ها
 
 ### مشترک در Core
 - مدل و قواعد منو، دسته‌بندی و محصول.
-- عملیات کاربردی مدیریت محتوا و پنل کاربر کافه.
+- عملیات کاربردی مدیریت محتوا و read/query model پنل کافه.
 - UI مشترک پنل کافه و منوی عمومی مهمان.
-- یادداشت سفارش مهمان به‌صورت محلی در مرورگر.
-- دامنه و قرارداد تیکتینگ مشترک، با اتصال اختیاری به سرویس پشتیبانی.
-- قراردادهای لازم برای persistence، identity/access، media و سرویس‌های قابل‌اتصال.
+- یادداشت سفارش مهمان فقط در state محلی صفحه؛ بدون ارسال یا ذخیره‌سازی Backend.
+- دامنه، workflow و قرارداد تیکتینگ مشترک، با اتصال اختیاری به سرویس پشتیبانی.
 
-### مختص محیط استقرار / adapter
-- ذخیره‌سازی فایل‌محور یا دیتابیس‌محور.
-- نشست، هویت و اتصال سرویس‌های بیرونی.
-- فایل/رسانهٔ محلی یا object storage.
-- نوشتن اتمیک، locking، backup/recovery و schema migration متناسب با adapter.
+### پیاده‌سازی‌های موجود در Infrastructure
+- FileMenuRepository برای ذخیرهٔ اتمیک aggregate منو.
+- FileMenuBackupManager برای backup/restore مستقل هر Menu؛ backup رسانه و تیکت را پوشش نمی‌دهد.
+- FileMediaStorage برای بایت‌های رسانه با reference opaque.
+- FileTicketRepository با revision و کنترل optimistic concurrency.
+- Signed ZIP Updater، release staging/activation، journal، maintenance marker و orchestration مهاجرت/بازیابی؛ استفادهٔ عملیاتی به adapterهای واقعی میزبان نیاز دارد.
+
+### مختص محیط استقرار / میزبان
+- احراز هویت، session، authorization، CSRF و scope کافه/tenant.
+- endpointهای HTTP و اتصال UI به Application services.
+- ارائهٔ امن فایل رسانه و URL/CDN، اسکن/پردازش تصویر و retention.
+- ticket transport/provider، اعلان‌ها و فعال‌سازی قابلیت پشتیبانی.
+- middleware واقعی برای enforce کردن maintenance و quiescence روی تمام writeها.
+- adapterهای واقعی schema/data migration، backup/restore و health check هر deployment.
 
 ### مختص Cloud
 - tenant provisioning و isolation اجرایی.
@@ -35,7 +43,7 @@
 
 ## وضعیت فنی فعلی
 
-Core در حال تثبیت مدل دامنه و قراردادهای پایه است. نسخهٔ پایدار و قابل‌استقرار محصول هنوز اعلام نشده است. وجود نقشهٔ معماری به معنی تکمیل UI، adapterها، تیکتینگ یا Cloud نیست.
+قابلیت‌های مشترک اصلی و چند adapter فایل‌محور در Core پیاده‌سازی شده‌اند و تست‌های خودکار CI روی main سبز هستند. این وضعیت به معنی انتشار نسخهٔ پایدار، آمادگی deployment یا تکمیل adapterهای واقعی میزبان/Cloud نیست. اتصال HTTP و authorization، retention رسانه، ticket transport، enforcement واقعی maintenance و تست دستی/عملیاتی همچنان بیرون از این repo/مرحله‌اند.
 
 ## قانون Clean-room
 
@@ -45,9 +53,15 @@ Core در حال تثبیت مدل دامنه و قراردادهای پایه �
 
 - [قوانین عامل‌ها و توسعه](AGENTS.md)
 - [معماری و مرزبندی محصول](docs/ARCHITECTURE-fa.md)
+- [ذخیره‌سازی فایل‌محور منو](docs/FILE_STORAGE-fa.md)
+- [backup و بازیابی منو](docs/MENU_BACKUP_RECOVERY-fa.md)
+- [ذخیره‌سازی رسانه](docs/MEDIA_STORAGE-fa.md)
+- [تیکتینگ](docs/TICKETING-fa.md)
+- [آداپتور فایل‌محور تیکت](docs/TICKET_REPOSITORY-fa.md)
+- [معماری Updater](docs/UPDATER_ARCHITECTURE-fa.md)
 - [پروتکل اجرایی و منبع حقیقت](https://github.com/MenuMania/menumania-free-core/issues/6)
-- [فاز تثبیت Core](https://github.com/MenuMania/menumania-free-core/issues/7)
 - [نقشهٔ معماری محصول](https://github.com/MenuMania/menumania-free-core/issues/16)
+- [بازبینی یکپارچهٔ Core](https://github.com/MenuMania/menumania-free-core/issues/40)
 
 ## روند توسعه
 
