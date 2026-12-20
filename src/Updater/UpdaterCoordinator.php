@@ -439,6 +439,7 @@ final class UpdaterCoordinator
             throw new UpdaterException('The active release pointer could not be restored to the previous release.');
         }
         $this->healthChecker->verify($previousRelease, $current->sourceVersion());
+        $this->discardInactiveTargetRelease($current);
 
         $this->writePhase(UpdaterJournalEntry::PHASE_ROLLED_BACK);
         $this->maintenanceGate->leave($operationId);
