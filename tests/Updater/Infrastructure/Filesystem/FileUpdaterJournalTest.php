@@ -77,15 +77,15 @@ final class FileUpdaterJournalTest extends TestCase
         $this->journal->update($preflighted);
         $backedUp = $this->entry(UpdaterJournalEntry::PHASE_BACKED_UP, '2026-12-20T02:10:02+00:00', null, [$this->backupReference('backup-menu-1')]);
         $this->journal->update($backedUp);
-        $migrating = $this->entry(UpdaterJournalEntry::PHASE_MIGRATING, '2026-12-20T02:10:03+00:00', 'menu-1-2', ['backup-menu-1']);
+        $migrating = $this->entry(UpdaterJournalEntry::PHASE_MIGRATING, '2026-12-20T02:10:03+00:00', 'menu-1-2', [$this->backupReference('backup-menu-1')]);
         $this->journal->update($migrating);
-        $migrated = $this->entry(UpdaterJournalEntry::PHASE_MIGRATED, '2026-12-20T02:10:04+00:00', null, ['backup-menu-1']);
+        $migrated = $this->entry(UpdaterJournalEntry::PHASE_MIGRATED, '2026-12-20T02:10:04+00:00', null, [$this->backupReference('backup-menu-1')]);
         $this->journal->update($migrated);
-        $activated = $this->entry(UpdaterJournalEntry::PHASE_ACTIVATED, '2026-12-20T02:10:05+00:00', null, ['backup-menu-1']);
+        $activated = $this->entry(UpdaterJournalEntry::PHASE_ACTIVATED, '2026-12-20T02:10:05+00:00', null, [$this->backupReference('backup-menu-1')]);
         $this->journal->update($activated);
-        $verified = $this->entry(UpdaterJournalEntry::PHASE_VERIFIED, '2026-12-20T02:10:06+00:00', null, ['backup-menu-1']);
+        $verified = $this->entry(UpdaterJournalEntry::PHASE_VERIFIED, '2026-12-20T02:10:06+00:00', null, [$this->backupReference('backup-menu-1')]);
         $this->journal->update($verified);
-        $completed = $this->entry(UpdaterJournalEntry::PHASE_COMPLETED, '2026-12-20T02:10:07+00:00', null, ['backup-menu-1']);
+        $completed = $this->entry(UpdaterJournalEntry::PHASE_COMPLETED, '2026-12-20T02:10:07+00:00', null, [$this->backupReference('backup-menu-1')]);
         $this->journal->update($completed);
 
         self::assertSame(UpdaterJournalEntry::PHASE_COMPLETED, $this->journal->current()->phase());
