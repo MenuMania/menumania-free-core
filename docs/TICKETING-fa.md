@@ -52,3 +52,17 @@ TicketRepository کل aggregate را می‌خواند و ذخیره می‌کن
 - از افشای ticket بین tenantها جلوگیری کند.
 
 Core هیچ DB، tenant context، identity provider، queue، notification یا transport ندارد. اگر میزبان سرویس پشتیبانی را فعال نکرده باشد، نباید UI یا دکمهٔ بی‌عمل نمایش دهد.
+
+
+### قرارداد نسخه‌دار و کنترل هم‌زمانی
+
+قرارداد TicketRepository برای جلوگیری از lost update نسخه‌دار است:
+
+- findById مقدار TicketRepositorySnapshot یا null برمی‌گرداند. Snapshot شامل aggregate و revision مثبت فعلی است.
+- ایجاد با save($ticket, null) انجام می‌شود و فقط وقتی شناسه وجود نداشته باشد پذیرفته می‌شود؛ revision اولیه ۱ است.
+- به‌روزرسانی با save($updatedTicket, $snapshot->revision()) انجام می‌شود؛ adapter باید revision را به‌صورت اتمیک مقایسه کند.
+- ذخیرهٔ موفق revision را یک واحد افزایش می‌دهد و مقدار revision جدید را برمی‌گرداند.
+- revision قدیمی، create تکراری یا update روی تیکت مفقود با TicketConcurrencyException رد می‌شود و نباید داده را تغییر دهد.
+- adapter فایل‌محور مقایسه و جایگزینی را زیر lock انحصاری همان تیکت انجام می‌دهد. adapterهای دیگر نیز باید همین semantics را رعایت کنند.
+
+این کنترل optimistic concurrency در قرارداد عمومی Core است و نباید به filesystem وابستگی ایجاد کند. مسئولیت authorization و tenant scoping همچنان با میزبان است. جزئیات پیاده‌سازی فایل‌محور در docs/TICKET_REPOSITORY-fa.md ثبت شده است.
