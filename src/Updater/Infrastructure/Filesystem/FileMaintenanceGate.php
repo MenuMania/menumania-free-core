@@ -9,6 +9,7 @@ use DateTimeInterface;
 use JsonException;
 use MenuMania\FreeCore\Contract\Clock;
 use MenuMania\FreeCore\Updater\Contract\MaintenanceGate;
+use MenuMania\FreeCore\Updater\Contract\WriteQuiescenceController;
 use MenuMania\FreeCore\Updater\UpdaterException;
 
 /**
@@ -21,8 +22,14 @@ final class FileMaintenanceGate implements MaintenanceGate
 {
     private string $markerPath;
     private Clock $clock;
+    private WriteQuiescenceController $quiescence;
 
-    public function __construct(string $privateControlDirectory, Clock $clock, string $markerName = 'maintenance.json')
+    public function __construct(
+        string $privateControlDirectory,
+        Clock $clock,
+        WriteQuiescenceController $quiescence,
+        string $markerName = 'maintenance.json'
+    )
     {
         self::assertPrivateDirectory($privateControlDirectory);
         if (preg_match('/^[A-Za-z0-9._-]{1,128}$/D', $markerName) !== 1) {
@@ -35,6 +42,7 @@ final class FileMaintenanceGate implements MaintenanceGate
         }
         $this->markerPath = $directory . DIRECTORY_SEPARATOR . $markerName;
         $this->clock = $clock;
+        $this->quiescence = $quiescence;
     }
 
     public function enter(string $operationId): void
@@ -43,6 +51,7 @@ final class FileMaintenanceGate implements MaintenanceGate
         $existingState = $this->readState();
         if ($existingState !== null) {
             if (hash_equals($existingState['operation_id'], $operationId)) {
+                $this->quiescence->blockAndDrain();
                 return;
             }
             throw new UpdaterException('Maintenance is already active for another updater operation.');
@@ -98,6 +107,7 @@ final class FileMaintenanceGate implements MaintenanceGate
             }
         }
 
+        $this->quiescence->blockAndDrain();
         $this->verifyEnteredMarker($operationId);
     }
 
@@ -120,6 +130,9 @@ final class FileMaintenanceGate implements MaintenanceGate
             throw new UpdaterException('The maintenance marker does not belong to this updater operation.');
         }
 
+        // Keep the persistent marker in place while the host barrier resumes;
+        // request middleware must still reject writes until the marker is removed.
+        $this->quiescence->resume();
         if (!@unlink($this->markerPath)) {
             throw new UpdaterException('The maintenance marker could not be removed.');
         }
