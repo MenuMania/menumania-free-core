@@ -61,6 +61,17 @@ final class ZipPackageArchiveReader implements PackageArchiveReader
         if ($input === false) {
             throw new UpdaterException('The local update package could not be opened.');
         }
+        $openedStat = fstat($input);
+        if (
+            $openedStat === false
+            || (($openedStat['mode'] & 0170000) !== 0100000)
+            || $openedStat['dev'] !== $sourceStat['dev']
+            || $openedStat['ino'] !== $sourceStat['ino']
+            || $openedStat['size'] !== $sourceStat['size']
+        ) {
+            fclose($input);
+            throw new UpdaterException('The local update package changed while it was being opened.');
+        }
 
         $snapshotPath = $directory . DIRECTORY_SEPARATOR . 'package-' . bin2hex(random_bytes(16)) . '.zip';
         $output = @fopen($snapshotPath, 'x+b');
@@ -92,7 +103,15 @@ final class ZipPackageArchiveReader implements PackageArchiveReader
                 }
                 self::writeAll($output, $chunk);
             }
-            if (!fflush($output) || $copied !== $sourceStat['size']) {
+            $finalSourceStat = fstat($input);
+            if (
+                !fflush($output)
+                || $copied !== $sourceStat['size']
+                || $finalSourceStat === false
+                || $finalSourceStat['size'] !== $openedStat['size']
+                || $finalSourceStat['mtime'] !== $openedStat['mtime']
+                || $finalSourceStat['ctime'] !== $openedStat['ctime']
+            ) {
                 throw new UpdaterException('The local update package changed or could not be snapshotted.');
             }
             $ok = true;
