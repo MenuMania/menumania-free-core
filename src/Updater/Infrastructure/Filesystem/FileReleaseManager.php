@@ -67,7 +67,6 @@ final class FileReleaseManager implements ReleaseManager
             throw new UpdaterException('A private release staging directory could not be created.');
         }
         clearstatcache(true, $path);
-        clearstatcache(true, $path);
         $stat = @lstat($path);
         $real = realpath($path);
         if (
