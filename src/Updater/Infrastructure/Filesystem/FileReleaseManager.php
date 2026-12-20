@@ -377,6 +377,7 @@ final class FileReleaseManager implements ReleaseManager
             throw new UpdaterException('The active release pointer does not reference a valid versioned release.');
         }
 
+        self::assertReleaseId(basename($target));
         self::assertReadOnlyTree($target);
         return $target;
     }
@@ -397,6 +398,7 @@ final class FileReleaseManager implements ReleaseManager
             throw new UpdaterException('The requested active release is not a valid direct child of the release root.');
         }
 
+        self::assertReleaseId(basename($release));
         self::assertReadOnlyTree($release);
 
         // Refuse to replace an unexpected regular file or a pointer escaping the release root.
