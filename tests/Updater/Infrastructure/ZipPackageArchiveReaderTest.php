@@ -107,6 +107,21 @@ final class ZipPackageArchiveReaderTest extends TestCase
         }
     }
 
+
+    public function testRejectsRepeatedTrailingDirectorySeparators(): void
+    {
+        $this->writeZip(['src//' => '']);
+        $snapshot = (new ZipPackageArchiveReader($this->snapshots))->open($this->source);
+        try {
+            $this->expectException(UpdaterException::class);
+            iterator_to_array((function () use ($snapshot) {
+                yield from $snapshot->entries();
+            })());
+        } finally {
+            $snapshot->close();
+        }
+    }
+
     public function testRejectsNonRegularPackageInput(): void
     {
         $this->expectException(UpdaterException::class);
