@@ -174,5 +174,6 @@ Updater عمومی به DB یا filesystem خاص وابسته نمی‌شود. 
 - active pointer باید بیرون release tree و staging tree باشد. اگر pointer موجود regular file، symlink خراب یا اشاره‌گر خارج از release root باشد، عملیات متوقف می‌شود.
 - فعال‌سازی با ساخت symlink موقت در همان parent directory و `rename()` آن روی pointer انجام می‌شود؛ سپس target واقعی دوباره بررسی می‌شود. نبود symlink/rename semantics لازم یا شکست verification باعث خطا می‌شود.
 - release قبلی حذف نمی‌شود؛ بازگرداندن pointer به release قبلی همان primitive `activate()` است، اما این کار به‌تنهایی recovery داده نیست.
+- این manager پس از promotion، permission داخلی فایل‌ها را به حالت read-only تبدیل نمی‌کند؛ profile میزبان باید مالکیت و permission نهایی release را طوری تنظیم کند که release در زمان اجرا writable نباشد. این برش فقط staging root و مسیر pointer را کنترل می‌کند.
 - caller موظف است تمام mutationها را زیر global updater lock اجرا کند. خود lock، journal، maintenance gate، backup/restore و orchestration در این برش وجود ندارند.
 - این primitiveها هنوز در یک flow کامل با ZIP extraction و Migration یکپارچه نشده‌اند. تست‌ها فقط رفتار محلی manager را پوشش می‌دهند؛ durability در قطع برق یا deployment واقعی ادعا نمی‌شود.
