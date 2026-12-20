@@ -120,6 +120,45 @@ final class FileReleaseManager implements ReleaseManager
         }
     }
 
+    public function discardInactiveRelease(string $releasePath): void
+    {
+        self::directoryStat($this->releaseRoot, false);
+        clearstatcache(true, $releasePath);
+        $stat = @lstat($releasePath);
+        if ($stat === false) {
+            $entries = @scandir($this->releaseRoot);
+            if ($entries === false || in_array(basename($releasePath), $entries, true)) {
+                throw new UpdaterException('The inactive release cannot be inspected safely for cleanup.');
+            }
+            return;
+        }
+
+        $real = realpath($releasePath);
+        if (
+            $real === false
+            || $real !== $releasePath
+            || dirname($real) !== $this->releaseRoot
+            || (($stat['mode'] & 0170000) !== 0040000)
+            || is_link($releasePath)
+        ) {
+            throw new UpdaterException('The inactive release cleanup path is not a canonical direct child.');
+        }
+        self::assertReleaseId(basename($real));
+        if ($this->activeRelease() === $real) {
+            throw new UpdaterException('The active release cannot be discarded.');
+        }
+
+        self::assertReadOnlyTree($real);
+        self::removePrivateTree($real);
+        if (!@rmdir($real)) {
+            throw new UpdaterException('The inactive versioned release could not be removed.');
+        }
+        clearstatcache(true, $real);
+        if (@lstat($real) !== false) {
+            throw new UpdaterException('The inactive versioned release remains after cleanup.');
+        }
+    }
+
     private static function removePrivateTree(string $directory): void
     {
         clearstatcache(true, $directory);
