@@ -1,0 +1,117 @@
+# معماری Updater امضاشده و Migration نسخه‌دار
+
+وضعیت: طراحی مصوب برای پیاده‌سازی مرحله‌ای در Issue #38. این سند مجوز انتشار package، نگهداری کلید خصوصی، اجرای migration روی دادهٔ واقعی یا deployment نیست.
+
+## 1. اصول و مرز اعتماد
+
+- Updater فقط در deployment profile مستقل فعال می‌شود؛ Core عمومی به سرویس update یا زیرساخت Cloud وابستگی اجباری ندارد.
+- بسته از مسیر محلی/فایل از پیش در اختیار Updater دریافت می‌شود. دانلودر شبکه‌ای، update server و انتشار package خارج از این مرحله‌اند.
+- امضای detached از نوع Ed25519 روی نمایش canonical و بدون ابهام manifest بررسی می‌شود؛ hash هر فایل نیز در manifest امضاشده قرار می‌گیرد.
+- اعتبارسنجی با PHP ext-sodium و API استاندارد انجام می‌شود. نبود extension، کلید عمومی trusted/pinned، الگوریتم مورد انتظار یا امضای معتبر، توقف امن ایجاد می‌کند؛ fallback یا الگوریتم سفارشی وجود ندارد.
+- کلید خصوصی هرگز در repository، source، package، CI، log یا issue قرار نمی‌گیرد. کلید عمومی trusted و policy میزبان بیرون از release tree و تحت کنترل deployment نگهداری می‌شوند.
+- همهٔ کدها و اسناد clean-room و بر اساس نیازمندی مکتوب مالک ساخته می‌شوند؛ هیچ منبع یا منطق محصول پولی بررسی یا اقتباس نمی‌شود.
+
+## 2. Layout نصب
+
+Deployment مستقل از سه ناحیهٔ مجزا استفاده می‌کند:
+
+- **Release tree:** دایرکتوری‌های نسخه‌دار و immutable شامل فقط فایل‌های برنامه که در manifest امضاشده و allowlist ثابت deployment profile آمده‌اند.
+- **Persistent host state:** تنظیمات محلی و secrets، دادهٔ Menu/Ticket، فایل‌های Media، backupها، logها و هر محتوای writable میزبان. این ناحیه بیرون release tree است.
+- **Updater control area:** کلید عمومی trusted، journal ارتقا، lockها، staging و metadata عملیاتی؛ بیرون release tree و با دسترسی محدود.
+
+Pointer فعال (برای نمونه symlink با نام ثابت) به release جاری اشاره می‌کند. release جدید در staging خصوصی و روی همان filesystem ساخته و اعتبارسنجی می‌شود؛ سپس به نام نسخهٔ نهایی منتقل و pointer با عملیات اتمیک جایگزین می‌شود. اگر symlink، filesystem semantics لازم، atomic rename یا layout امن قابل احراز نباشد، Updater fail-closed می‌کند. هیچ fallback به overwrite درجا وجود ندارد.
+
+Release قبلی در زمان ارتقا حذف نمی‌شود. پاک‌سازی releaseهای قدیمی فقط سیاست retention مستقل، پس از موفقیت و با بررسی referenceها مجاز است.
+
+## 3. Manifest و بستهٔ امضاشده
+
+Manifest باید schema version، شناسه و نسخهٔ بسته، نسخهٔ مبدأ/مقصد برنامه، بازهٔ PHP/runtime و extensionهای لازم، شناسهٔ کلید، فهرست دقیق فایل‌ها، اندازه و SHA-256 هر فایل و نیازمندی‌های migration را تعریف کند.
+
+قواعد:
+- canonicalization باید deterministic و دقیقاً تعریف‌شده باشد؛ signature روی همان bytes canonical و نه JSON با ترتیب کلید دلخواه بررسی می‌شود.
+- signature با کلید عمومی pinned و الگوریتم Ed25519 بررسی می‌شود.
+- فایل archive باید دقیقاً با manifest تطبیق داشته باشد؛ entry اضافی یا مفقود، duplicate، collision پس از normalization، مسیر absolute، traversal، backslash/encoding مبهم، symlink، special file و hardlink رد می‌شوند.
+- تعداد فایل، اندازهٔ هر فایل، مجموع uncompressed bytes، طول path و عمق دایرکتوری سقف ثابت و محدود دارند تا archive bomb و مصرف نامحدود منابع رد شود.
+- extraction فقط در staging خصوصی انجام می‌شود؛ هیچ archive entry مستقیماً روی release فعال یا persistent state استخراج نمی‌شود.
+- allowlist مسیرها در deployment profile ثابت است؛ manifest یا package نمی‌تواند آن را گسترش دهد.
+- package حق نوشتن config، secrets، data، media، backups، logs یا updater control area را ندارد.
+
+## 4. نسخه‌بندی مستقل برنامه و داده
+
+Updater دو version را مستقل ثبت می‌کند:
+- application_version: نسخهٔ release فعال.
+- data_schema_version (یا نسخهٔ هر resource مستقل): نسخهٔ ساختار دادهٔ پایدار.
+
+بسته باید بازهٔ سازگاری دقیق نسخهٔ برنامه و داده را اعلام کند. نبود مسیر ارتقای صریح از وضعیت فعلی به هدف، downgrade ضمنی، gap نسخه یا compatibility نامشخص باعث توقف می‌شود. هیچ migration ناشناخته یا migration خارج از فهرست امضاشده اجرا نمی‌شود.
+
+## 5. قرارداد Migration
+
+هر migration باید metadata و رفتار قابل‌آزمون داشته باشد:
+- شناسهٔ یکتا و ترتیب قطعی؛
+- resourceهای دقیق و مجاز تحت تأثیر؛
+- نسخهٔ مبدأ و مقصد؛
+- preconditions و فضای/منابع موردنیاز؛
+- روش backup و معیار اعتبارسنجی backup؛
+- apply؛
+- postconditions/verification؛
+- روش recovery صریح (restore backup یا compensation اثبات‌پذیر);
+- محدودیت سازگاری برنامه در حین و پس از migration.
+
+Migration باید deterministic و idempotent تا حد امکان باشد؛ با این حال idempotency جایگزین journal، lock، backup یا recovery نیست. هر migration پیش از mutation باید plan کامل و resource scope را اعلام کند. مهاجرتی که به resource خارج از scope نیاز دارد رد می‌شود.
+
+Migration معکوس خودکار فرض نمی‌شود. اگر تغییر واقعاً reversible نیست، باید restore کامل از backup معتبر برای تمام resourceهای تحت تأثیر وجود داشته باشد. در غیر این صورت اجرای آن ممنوع است.
+
+## 6. پروتکل تراکنشی ارتقا
+
+چون تعویض pointer و تغییر چند منبع داده یک تراکنش اتمیک مشترک نیستند، Updater باید این توالی را اجرا کند:
+
+1. گرفتن lock سراسری upgrade و جلوگیری از اجرای هم‌زمان Updater.
+2. بررسی وضعیت نصب، فضای دیسک، permissionها، قابلیت symlink/atomic rename، ext-sodium، کلید trust، نسخه‌ها و compatibility.
+3. اعتبارسنجی کامل signature، manifest، archive و تمام hashها.
+4. آماده‌سازی release جدید در staging و preflight تمام migrationها بدون mutation.
+5. فعال‌کردن maintenance/quiescence gate میزبان برای جلوگیری از writeهای هم‌زمان و processهای ناسازگار. اگر میزبان نتواند توقف/قفل نوشتن و وضعیت quiescent را تضمین کند، ارتقا متوقف می‌شود.
+6. گرفتن backup از همهٔ resourceهای تحت تأثیر؛ بررسی checksum، metadata و قابلیت restore مطابق adapter. backup باید بیرون release tree و در فضای امن باشد.
+7. ثبت journal پایدار و قابل‌بازیابی شامل مرحله، نسخه‌ها، migration جاری، backup referenceها و نتیجهٔ verification؛ بدون secret یا محتوای حساس.
+8. اجرای migrationهای تأییدشده به ترتیب، با ثبت نتیجهٔ هر مرحله و verification پس از هر migration.
+9. تأیید نسخه و سلامت داده، سپس آماده‌سازی نهایی release و atomic switch pointer به نسخهٔ جدید.
+10. اجرای health verification محدود و تعریف‌شده در محیط maintenance.
+11. اگر همه‌چیز موفق بود، ثبت نسخهٔ فعال/داده، commit کردن journal و سپس آزادکردن maintenance gate و lock.
+12. در شکست پیش از switch، release فعال ثابت می‌ماند و هر mutation داده با restore backup جبران می‌شود.
+13. در شکست پس از switch، maintenance gate حفظ می‌شود؛ pointer به release قبلی برمی‌گردد و داده به backup سازگار با release قبلی بازگردانده و verify می‌شود. فقط پس از اثبات سازگاری، gate آزاد می‌شود.
+14. اگر recovery هم شکست بخورد، نصب در حالت maintenance/locked باقی می‌ماند و پیام خطای عملیاتی بدون افشای secret ثبت می‌کند؛ ادامهٔ سرویس با وضعیت ناسازگار مجاز نیست.
+
+Rollback pointer به‌تنهایی rollback داده محسوب نمی‌شود. Recovery و pointer switch باید به‌عنوان یک پروتکل هماهنگ مدل و آزموده شوند؛ این پروتکل تضمین تراکنش اتمیک بین چند resource مستقل نمی‌دهد، بلکه در شکست، fail-closed و recovery کنترل‌شده را الزام می‌کند.
+
+## 7. Host adapter responsibilities
+
+Updater عمومی به DB یا filesystem خاص وابسته نمی‌شود. هر adapter باید قابلیت‌های لازم را صریحاً اعلام و پیاده‌سازی کند:
+- lock و maintenance/quiescence gate؛
+- inventory دقیق resourceها و version؛
+- backup و verification/restore؛
+- اجرای migration و postcondition check؛
+- atomic pointer switch و مشاهدهٔ release فعال؛
+- health verification و journal durable.
+
+اگر adapter نتواند هر قابلیت ضروری را تضمین کند، profile برای آن نوع upgrade پشتیبانی‌شده محسوب نمی‌شود و Updater باید آن را رد کند. صرف وجود interface یا بازگشت true بدون verification واقعی کافی نیست.
+
+## 8. امنیت، خطا و log
+
+- ورودی package کاملاً untrusted است تا زمان تأیید signature و hashها؛ حتی پس از آن نیز path و archive policy مستقل بررسی می‌شود.
+- هیچ path از ورودی package به‌صورت مستقیم به filesystem داده نمی‌شود؛ مقصد از rootهای از پیش provision شده و path segmentهای validated ساخته می‌شود.
+- lockها و journal در برابر symlink، race، permission ناامن و concurrent execution محافظت می‌شوند.
+- خطاها actionable اما فاقد secret، key material، محتویات config یا دادهٔ کاربر هستند.
+- backup شامل دادهٔ حساس است؛ permission، محل، retention و دسترسی آن مسئولیت host است.
+- checksum به‌تنهایی authenticity نیست؛ authenticity package فقط با signature معتبر از کلید trusted حاصل می‌شود.
+
+## 9. محدوده و خارج از محدوده
+
+در این مرحله طراحی/پیاده‌سازی contract و ابزار قابل‌آزمون انجام می‌شود. موارد زیر خارج از محدوده‌اند مگر با Issue و تأیید جداگانه:
+- انتشار package یا update server و downloader شبکه‌ای؛
+- نگهداری/چرخش کلید خصوصی یا عملیات signing در CI؛
+- migration روی دادهٔ واقعی یا deployment؛
+- Cloud updater و tenant-wide rollout؛
+- migrationهای product-specific برای schema واقعی DB یا تبدیل بایت‌های media؛
+- تضمین durability در قطع برق فراتر از primitiveهای filesystem/adapter که واقعاً آزموده شده‌اند؛
+- اجرای migration غیرقابل‌بازگشت بدون backup/restore معتبر.
+
+هیچ تست دستی یا deployment ادعا نمی‌شود. تمام ادعاهای سازگاری و امنیت باید از تست خودکار و قرارداد adapter پشتیبانی شوند.
