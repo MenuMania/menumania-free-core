@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace MenuMania\\FreeCore\\Updater;
+namespace MenuMania\FreeCore\Updater;
 
 /**
  * Immutable, declarative description of one data-schema migration.
