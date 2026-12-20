@@ -4,9 +4,12 @@ declare(strict_types=1);
 
 namespace MenuMania\FreeCore\Infrastructure\Filesystem;
 
+use DateTimeImmutable;
 use finfo;
 use MenuMania\FreeCore\Contract\IdGenerator;
 use MenuMania\FreeCore\Contract\MediaStorage;
+use MenuMania\FreeCore\Contract\MediaRetentionRepository;
+use MenuMania\FreeCore\Contract\Clock;
 use Throwable;
 
 /**
@@ -20,6 +23,8 @@ final class FileMediaStorage implements MediaStorage
     private string $directory;
     private IdGenerator $ids;
     private int $maximumBytes;
+    private ?MediaRetentionRepository $retentionRepository;
+    private ?Clock $clock;
     /** @var array<string, true> */
     private array $allowedMimeTypes;
 
@@ -30,7 +35,9 @@ final class FileMediaStorage implements MediaStorage
         string $directory,
         IdGenerator $ids,
         int $maximumBytes,
-        array $allowedMimeTypes
+        array $allowedMimeTypes,
+        ?MediaRetentionRepository $retentionRepository = null,
+        ?Clock $clock = null
     ) {
         if ($directory === '' || is_link($directory)) {
             throw new FileMediaStorageException('The media directory is invalid.');
@@ -61,6 +68,8 @@ final class FileMediaStorage implements MediaStorage
         $this->ids = $ids;
         $this->maximumBytes = $maximumBytes;
         $this->allowedMimeTypes = $allowed;
+        $this->retentionRepository = $retentionRepository;
+        $this->clock = $clock;
     }
 
     public function store(string $contents, string $mediaType): string
@@ -132,6 +141,28 @@ final class FileMediaStorage implements MediaStorage
             }
             flock($lock, LOCK_UN);
             fclose($lock);
+        }
+
+        if ($this->retentionRepository !== null) {
+            $storedAt = $this->clock === null ? new DateTimeImmutable('now') : $this->clock->now();
+            try {
+                $this->retentionRepository->registerMediaReference($reference, $storedAt);
+            } catch (Throwable $exception) {
+                try {
+                    $this->delete($reference);
+                } catch (Throwable $cleanupException) {
+                    throw new FileMediaStorageException(
+                        'The media object could not be registered for retention or safely rolled back.',
+                        0,
+                        $cleanupException
+                    );
+                }
+                throw new FileMediaStorageException(
+                    'The media object could not be registered for retention.',
+                    0,
+                    $exception
+                );
+            }
         }
 
         return $reference;

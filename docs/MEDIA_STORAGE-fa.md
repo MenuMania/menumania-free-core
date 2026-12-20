@@ -8,22 +8,22 @@
 
 میزبان باید پوشهٔ رسانه را پیش از ساخت adapter ایجاد کند. پوشه باید writable برای فرایند برنامه، خصوصی و خارج از web root باشد. adapter پوشه را ایجاد نمی‌کند و مسیر فیزیکی را به caller برنمی‌گرداند.
 
-نمونه:
+برای فعال‌کردن کامل سیاست نگه‌داری، همان repository منو را به `FileMediaStorage` بدهید تا حتی uploadهایی که هنوز به هیچ Menu متصل نشده‌اند نیز از زمان ذخیره وارد چرخهٔ هفت‌روزه شوند:
 
 ```php
+$menus = new FileMenuRepository('/var/lib/menumania/private-menus', $clock);
 $media = new FileMediaStorage(
     '/var/lib/menumania/private-media',
     $idGenerator,
     5 * 1024 * 1024,
-    ['image/jpeg', 'image/png', 'image/webp']
+    ['image/jpeg', 'image/png', 'image/webp'],
+    $menus,
+    $clock
 );
-
-$reference = $media->store($uploadedBytes, 'image/png');
-$bytes = $media->retrieve($reference); // string|null
-$media->delete($reference);
+$cleanup = new MediaRetentionCleanup($menus, $media, $clock);
 ```
 
-این نمونه صرفاً نحوهٔ استفاده از adapter را نشان می‌دهد؛ دریافت امن upload و احراز هویت/مجوزدهی وظیفهٔ میزبان است.
+اگر retention repository به سازنده داده نشود، ذخیره و بازیابی فایل همچنان کار می‌کند، اما uploadهای هرگز متصل‌نشده به Menu در فهرست پاک‌سازی ثبت نمی‌شوند. برای رعایت کامل سیاست محصول، اتصال بالا لازم است.
 
 ## سیاست و امنیت
 
@@ -38,14 +38,18 @@ $media->delete($reference);
 
 ## قرارداد
 
-- `store(bytes, mediaType)` بایت‌ها را اعتبارسنجی و ذخیره می‌کند و reference opaque برمی‌گرداند.
+- `store(bytes, mediaType)` بایت‌ها را اعتبارسنجی و ذخیره می‌کند و reference opaque برمی‌گرداند. در صورت تزریق `MediaRetentionRepository`، reference بلافاصله ثبت می‌شود.
 - `retrieve(reference)` بایت‌ها را برمی‌گرداند یا برای reference ناموجود `null`.
 - `delete(reference)` رسانه را حذف می‌کند؛ حذف reference ناموجود بی‌اثر است.
 
-## مسئولیت‌های میزبان و موارد خارج از محدوده
+## نگه‌داری و مسئولیت میزبان
 
-این adapter احراز هویت، authorization، CSRF، tenant isolation، endpoint آپلود/دریافت، انتشار URL عمومی یا کنترل دسترسی به فایل را فراهم نمی‌کند. میزبان باید پیش از ارائهٔ بایت‌ها دسترسی را بررسی کند و فایل‌ها را از مسیر خصوصی سرو کند.
+میزبان باید `MediaRetentionCleanup::run()` را به‌صورت دوره‌ای اجرا کند. Core زمان‌بند یا daemon راه‌اندازی نمی‌کند. رسانه تا وقتی در هر Menu جاری ارجاع دارد نگه‌داری می‌شود؛ پس از قطع آخرین ارجاع، هفت روز کامل فرصت نگه‌داری دارد. uploadی که هرگز به Menu متصل نشود از زمان ذخیره وارد همین مهلت می‌شود. ارجاع مجدد، زمان بازنشستگی قبلی را لغو می‌کند. backupهای قدیمی مهلت را تمدید نمی‌کنند.
 
-حذف رسانه از طریق قرارداد ممکن است، اما پاک‌سازی فایل یتیم، زمان‌بندی retention، تبدیل تصویر، thumbnail، اسکن بدافزار، encryption/key management، backup رسانه، CDN و Cloudflare R2 خارج از این مرحله‌اند. سیاست محصول تعیین‌شده برای حذف تصاویر جایگزین‌شده/بی‌ارجاع پس از یک هفته است؛ این retention worker در Core فعلی پیاده‌سازی نشده و میزبان باید زمان‌بندی و حذف امن آن را فراهم کند. backup منو فقط opaque `mediaReference` را نگه می‌دارد و بایت‌های رسانه را backup نمی‌کند.
+`FileMenuRepository` و `FileMediaStorage` باید به همان نمونهٔ `FileMenuRepository` برای ثبت reference متصل باشند. همهٔ فرایندهای میزبان باید از همان directory خصوصی و همین adapter مشترک استفاده کنند؛ نوشتن مستقیم فایل‌های Menu خارج از repository پشتیبانی نمی‌شود. adapterهای دیگر باید قرارداد `MediaRetentionRepository` را با تضمین هماهنگی معادل پیاده‌سازی کنند.
+
+این adapter احراز هویت، authorization، CSRF، tenant isolation، endpoint آپلود/دریافت، انتشار URL عمومی یا کنترل دسترسی به فایل را فراهم نمی‌کند. میزبان باید پیش از ارائهٔ بایت‌ها دسترسی را بررسی کند و فایل‌ها را از مسیر خصوصی سرو کند. تبدیل تصویر، thumbnail، اسکن بدافزار، encryption/key management، backup بایت رسانه، CDN و Cloudflare R2 خارج از این محدوده‌اند.
+
+backup منو فقط opaque `mediaReference` را نگه می‌دارد و بایت رسانه را backup نمی‌کند. پس از restore یک backup قدیمی ممکن است reference وجود داشته باشد ولی فایل رسانه دیگر موجود نباشد؛ `retrieve()` مقدار `null` می‌دهد و UI باید placeholder تصویر ناموجود را نمایش دهد.
 
 تست‌ها خودکارند؛ هیچ تست دستی یا استقرار سرور در این مرحله ادعا نشده است.

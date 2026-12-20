@@ -4,9 +4,13 @@ declare(strict_types=1);
 
 namespace MenuMania\FreeCore\Tests\Infrastructure\Filesystem;
 
+use DateTimeImmutable;
+use MenuMania\FreeCore\Application\MediaRetentionCleanup;
+use MenuMania\FreeCore\Contract\Clock;
 use MenuMania\FreeCore\Contract\IdGenerator;
 use MenuMania\FreeCore\Infrastructure\Filesystem\FileMediaStorage;
 use MenuMania\FreeCore\Infrastructure\Filesystem\FileMediaStorageException;
+use MenuMania\FreeCore\Infrastructure\Filesystem\FileMenuRepository;
 use PHPUnit\Framework\TestCase;
 
 final class FileMediaStorageTest extends TestCase
@@ -289,6 +293,31 @@ final class FileMediaStorageTest extends TestCase
         $this->storage->delete($reference);
     }
 
+
+    public function testUnattachedUploadsAreRetainedForSevenDaysFromStorageTime(): void
+    {
+        $clock = new MediaStorageRetentionClock(new DateTimeImmutable('2026-03-01T00:00:00+00:00'));
+        $repository = new FileMenuRepository($this->directory, $clock);
+        $storage = new FileMediaStorage(
+            $this->directory,
+            new SequenceMediaIdGenerator(),
+            4096,
+            ['image/png'],
+            $repository,
+            $clock
+        );
+        $reference = $storage->store($this->png(), 'image/png');
+
+        $clock->set(new DateTimeImmutable('2026-03-07T23:59:59+00:00'));
+        $cleanup = new MediaRetentionCleanup($repository, $storage, $clock);
+        self::assertSame(0, $cleanup->run());
+        self::assertSame($this->png(), $storage->retrieve($reference));
+
+        $clock->set(new DateTimeImmutable('2026-03-08T00:00:00+00:00'));
+        self::assertSame(1, $cleanup->run());
+        self::assertNull($storage->retrieve($reference));
+    }
+
     private function png(): string
     {
         $bytes = base64_decode(
@@ -334,5 +363,25 @@ final class FixedMediaIdGenerator implements IdGenerator
     public function generate(): string
     {
         return $this->id;
+    }
+}
+
+final class MediaStorageRetentionClock implements Clock
+{
+    private DateTimeImmutable $current;
+
+    public function __construct(DateTimeImmutable $current)
+    {
+        $this->current = $current;
+    }
+
+    public function set(DateTimeImmutable $current): void
+    {
+        $this->current = $current;
+    }
+
+    public function now(): DateTimeImmutable
+    {
+        return $this->current;
     }
 }

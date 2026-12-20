@@ -35,7 +35,7 @@ The guest frontend is served from the same static frontend build at `/menu/`. It
 }
 ```
 
-`description` and `imageUrl` may be `null`. IDs are opaque and are not displayed. Prices are non-negative integer toman values. `sortOrder` is the manually managed order; the guest UI never defaults to price sorting.
+`description` and `imageUrl` may be `null`. A null or expired media URL renders the standard image placeholder; the guest menu does not hide the image slot. IDs are opaque and are not displayed. Prices are non-negative integer toman values. `sortOrder` is the manually managed order; the guest UI never defaults to price sorting.
 
 The host generates and publishes this file through its authorized management path. Do not expose private merchant fields or inactive content in the static artifact. The frontend additionally filters inactive menu/category/item records defensively.
 

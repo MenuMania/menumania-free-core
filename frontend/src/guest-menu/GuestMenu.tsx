@@ -99,7 +99,7 @@ export default function GuestMenu({ source = "/menu.json" }: Props) {
             <div className="guest-items">
               {category.items.map(item => (
                 <article className={"guest-item" + (!item.available ? " is-unavailable" : "")} key={item.id}>
-                  {item.imageUrl && <GuestImage item={item} />}
+                  <GuestImage item={item} />
                   <div className="guest-item-content">
                     <div className="guest-item-heading"><h3>{item.title}</h3>{!item.available && <span className="guest-unavailable">ناموجود</span>}</div>
                     {item.description && <p className="guest-description">{item.description}</p>}
