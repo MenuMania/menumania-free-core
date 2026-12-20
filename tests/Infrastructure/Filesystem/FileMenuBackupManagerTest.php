@@ -193,7 +193,7 @@ final class FileMenuBackupManagerTest extends TestCase
         $path = $this->backupPath($backupId);
         $before = file_get_contents($path);
 
-        $this->repository->save(new Menu($original->id(), "\\xB1"));
+        $this->repository->save(new Menu($original->id(), "\xB1"));
         $duplicateManager = new FileMenuBackupManager(
             $this->repository,
             new FixedBackupIdGenerator($backupId),
