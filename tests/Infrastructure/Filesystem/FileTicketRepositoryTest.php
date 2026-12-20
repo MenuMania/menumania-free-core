@@ -208,6 +208,7 @@ final class FileTicketRepositoryTest extends TestCase
     {
         $path = $this->dataPath('ticket-1');
         file_put_contents($path, '{"broken":');
+        chmod($path, 0600);
         $before = file_get_contents($path);
 
         try {
