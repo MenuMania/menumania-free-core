@@ -44,7 +44,6 @@ final class PackageArchiveValidator
 
         $seen = [];
         $seenFiles = [];
-        $seenDirectories = [];
         $entryCount = 0;
 
         foreach ($entries as $entry) {
@@ -71,7 +70,6 @@ final class PackageArchiveValidator
                 if (!isset($expectedDirectories[$path]) || !$this->isAllowedDirectory($path, $prefixes)) {
                     throw new UpdaterException('The archive contains an unlisted directory.');
                 }
-                $seenDirectories[$path] = true;
                 continue;
             }
 
@@ -158,7 +156,7 @@ final class PackageArchiveValidator
     private function isAllowedDirectory(string $path, array $prefixes): bool
     {
         foreach ($prefixes as $prefix) {
-            if (rtrim($prefix, '/') === $path || strpos($prefix, $path . '/') === 0) {
+            if (rtrim($prefix, '/') === $path || strpos($path . '/', $prefix) === 0) {
                 return true;
             }
         }
