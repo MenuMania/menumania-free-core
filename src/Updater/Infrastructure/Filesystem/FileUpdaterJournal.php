@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MenuMania\FreeCore\Updater\Infrastructure\Filesystem;
 
 use MenuMania\FreeCore\Updater\Contract\UpdaterJournal;
+use MenuMania\FreeCore\Updater\MigrationBackupReference;
 use MenuMania\FreeCore\Updater\UpdaterException;
 use MenuMania\FreeCore\Updater\UpdaterJournalEntry;
 
@@ -66,8 +67,17 @@ final class FileUpdaterJournal implements UpdaterJournal
 
         $previousBackups = $current->backupReferences();
         $nextBackups = $entry->backupReferences();
-        if (array_slice($nextBackups, 0, count($previousBackups)) !== $previousBackups) {
-            throw new UpdaterException('Previously recorded backup references cannot be removed or reordered.');
+        foreach ($previousBackups as $index => $previousReference) {
+            $nextReference = $nextBackups[$index] ?? null;
+            if (
+                !$nextReference instanceof MigrationBackupReference
+                || $nextReference->id() !== $previousReference->id()
+                || $nextReference->resource() !== $previousReference->resource()
+                || $nextReference->schemaVersion() !== $previousReference->schemaVersion()
+                || !hash_equals($previousReference->sha256(), $nextReference->sha256())
+            ) {
+                throw new UpdaterException('Previously recorded backup references cannot be removed or changed.');
+            }
         }
 
         $this->writeAtomically($entry, $current->toJson());
