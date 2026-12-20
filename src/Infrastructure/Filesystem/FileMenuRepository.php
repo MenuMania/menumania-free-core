@@ -394,7 +394,15 @@ final class FileMenuRepository implements MenuRepository
     private function openLock(string $menuId)
     {
         $path = $this->directoryPath(hash('sha256', $menuId) . '.lock');
-        if (is_link($path)) {
+        clearstatcache(true, $path);
+        $existingStat = @lstat($path);
+        if (
+            is_link($path)
+            || ($existingStat !== false && (
+                (($existingStat['mode'] & 0170000) !== 0100000)
+                || $existingStat['nlink'] !== 1
+            ))
+        ) {
             throw new FileMenuRepositoryException('The menu lock file is unsafe.');
         }
 
