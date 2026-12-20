@@ -29,9 +29,24 @@ final class MigrationPlan
      */
     public function __construct(array $sourceVersions, array $steps, array $targetVersions)
     {
-        if ($sourceVersions === [] || array_keys($sourceVersions) !== array_keys($targetVersions)) {
+        if ($sourceVersions === [] || count($sourceVersions) !== count($targetVersions)) {
             throw new UpdaterException('Migration source and target resource sets must match and be non-empty.');
         }
+
+        $sourceKeys = array_keys($sourceVersions);
+        $targetKeys = array_keys($targetVersions);
+        sort($sourceKeys);
+        sort($targetKeys);
+        if ($sourceKeys !== $targetKeys) {
+            throw new UpdaterException('Migration source and target resource sets must match and be non-empty.');
+        }
+
+        if ($steps !== [] && array_keys($steps) !== range(0, count($steps) - 1)) {
+            throw new UpdaterException('Migration steps must be provided in a deterministic list.');
+        }
+
+        ksort($sourceVersions, SORT_STRING);
+        ksort($targetVersions, SORT_STRING);
 
         foreach ($sourceVersions as $resource => $version) {
             if (
