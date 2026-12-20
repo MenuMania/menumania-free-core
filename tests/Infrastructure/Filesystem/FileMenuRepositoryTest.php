@@ -1,0 +1,219 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MenuMania\FreeCore\Tests\Infrastructure\Filesystem;
+
+use MenuMania\FreeCore\Domain\Category;
+use MenuMania\FreeCore\Domain\Menu;
+use MenuMania\FreeCore\Domain\MenuItem;
+use MenuMania\FreeCore\Infrastructure\Filesystem\FileMenuRepository;
+use MenuMania\FreeCore\Infrastructure\Filesystem\FileMenuRepositoryException;
+use PHPUnit\Framework\TestCase;
+
+final class FileMenuRepositoryTest extends TestCase
+{
+    private string $directory;
+
+    protected function setUp(): void
+    {
+        $temporary = tempnam(sys_get_temp_dir(), 'menumania-core-');
+        if ($temporary === false) {
+            self::fail('Unable to allocate a temporary test path.');
+        }
+        unlink($temporary);
+        if (!mkdir($temporary, 0700)) {
+            self::fail('Unable to create the temporary test directory.');
+        }
+        $this->directory = $temporary;
+    }
+
+    protected function tearDown(): void
+    {
+        foreach (glob($this->directory . DIRECTORY_SEPARATOR . '*') ?: [] as $path) {
+            if (is_file($path) || is_link($path)) {
+                unlink($path);
+            }
+        }
+        foreach (glob($this->directory . DIRECTORY_SEPARATOR . '.*') ?: [] as $path) {
+            if (is_file($path) || is_link($path)) {
+                unlink($path);
+            }
+        }
+        rmdir($this->directory);
+    }
+
+    public function testRoundTripsCompleteAggregateAndPreservesCollectionOrder(): void
+    {
+        $first = new Category('category/one', 'menu:one', 'نوشیدنی', 1, false);
+        $second = new Category('category-two', 'menu:one', 'غذا', 0, true);
+        $tea = new MenuItem('item-one', 'category/one', 'چای', 0, null, false, 4, 'opaque/media/ref', true);
+        $food = new MenuItem('item-two', 'category-two', 'غذا', 125000, 'توضیح', true, 0, null, false);
+        $menu = new Menu('menu:one', 'کافه نمونه', false, [$first, $second], [$tea, $food]);
+
+        $repository = new FileMenuRepository($this->directory);
+        $repository->save($menu);
+
+        $loaded = $repository->findById('menu:one');
+        self::assertInstanceOf(Menu::class, $loaded);
+        self::assertEquals($menu, $loaded);
+        self::assertSame(['category/one', 'category-two'], array_map(
+            static function (Category $category): string {
+                return $category->id();
+            },
+            $loaded->categories()
+        ));
+        self::assertSame(['item-one', 'item-two'], array_map(
+            static function (MenuItem $item): string {
+                return $item->id();
+            },
+            $loaded->items()
+        ));
+    }
+
+    public function testMissingMenuReturnsNull(): void
+    {
+        self::assertNull((new FileMenuRepository($this->directory))->findById('missing'));
+    }
+
+    public function testUsesVersionedJsonAndOpaqueHashedFileNames(): void
+    {
+        $menu = new Menu('../menu/with:unsafe-id', 'Cafe');
+        $repository = new FileMenuRepository($this->directory);
+        $repository->save($menu);
+
+        $dataPath = $this->directory . DIRECTORY_SEPARATOR . hash('sha256', $menu->id()) . '.json';
+        self::assertFileExists($dataPath);
+        self::assertFileExists($this->directory . DIRECTORY_SEPARATOR . hash('sha256', $menu->id()) . '.lock');
+        $document = json_decode((string) file_get_contents($dataPath), true, 512, JSON_THROW_ON_ERROR);
+        self::assertSame(1, $document['schema_version']);
+        self::assertSame($menu->id(), $document['menu']['id']);
+        self::assertSame(0600, fileperms($dataPath) & 0777);
+    }
+
+    public function testRejectsCorruptJsonWithoutChangingIt(): void
+    {
+        $path = $this->dataPath('menu-1');
+        file_put_contents($path, '{"broken":');
+
+        try {
+            (new FileMenuRepository($this->directory))->findById('menu-1');
+            self::fail('Corrupt JSON must be rejected.');
+        } catch (FileMenuRepositoryException $exception) {
+            self::assertSame('The stored menu data is invalid.', $exception->getMessage());
+        }
+
+        self::assertSame('{"broken":', file_get_contents($path));
+    }
+
+    public function testRejectsUnknownSchemaVersion(): void
+    {
+        $path = $this->dataPath('menu-1');
+        file_put_contents($path, json_encode([
+            'schema_version' => 2,
+            'menu' => [],
+        ], JSON_THROW_ON_ERROR));
+
+        $this->expectException(FileMenuRepositoryException::class);
+        (new FileMenuRepository($this->directory))->findById('menu-1');
+    }
+
+    public function testRejectsMismatchedStoredIdentifier(): void
+    {
+        $source = new Menu('source-menu', 'Cafe');
+        (new FileMenuRepository($this->directory))->save($source);
+        copy($this->dataPath('source-menu'), $this->dataPath('different-menu'));
+
+        $this->expectException(FileMenuRepositoryException::class);
+        (new FileMenuRepository($this->directory))->findById('different-menu');
+    }
+
+    public function testSaveDoesNotOverwriteCorruptExistingData(): void
+    {
+        $path = $this->dataPath('menu-1');
+        file_put_contents($path, 'not-json');
+        $before = file_get_contents($path);
+
+        try {
+            (new FileMenuRepository($this->directory))->save(new Menu('menu-1', 'Replacement'));
+            self::fail('Corrupt existing data must not be overwritten.');
+        } catch (FileMenuRepositoryException $exception) {
+            self::assertSame('The stored menu data is invalid.', $exception->getMessage());
+        }
+
+        self::assertSame($before, file_get_contents($path));
+    }
+
+    public function testEncodingFailureKeepsPreviousCommittedFileIntact(): void
+    {
+        $repository = new FileMenuRepository($this->directory);
+        $original = new Menu('menu-1', 'Original');
+        $repository->save($original);
+        $path = $this->dataPath('menu-1');
+        $before = file_get_contents($path);
+
+        try {
+            $repository->save(new Menu('menu-1', "\xB1"));
+            self::fail('Invalid UTF-8 must fail JSON encoding.');
+        } catch (FileMenuRepositoryException $exception) {
+            self::assertSame('The menu data could not be encoded.', $exception->getMessage());
+        }
+
+        self::assertSame($before, file_get_contents($path));
+        self::assertEquals($original, $repository->findById('menu-1'));
+    }
+
+    public function testRejectsSymbolicLinkAsStoredData(): void
+    {
+        $outside = tempnam(sys_get_temp_dir(), 'menumania-outside-');
+        if ($outside === false) {
+            self::fail('Unable to create outside test file.');
+        }
+        file_put_contents($outside, '{"schema_version":1}');
+        $link = $this->dataPath('menu-1');
+        if (!symlink($outside, $link)) {
+            unlink($outside);
+            self::markTestSkipped('Symbolic links are not available in this environment.');
+        }
+
+        try {
+            $this->expectException(FileMenuRepositoryException::class);
+            (new FileMenuRepository($this->directory))->findById('menu-1');
+        } finally {
+            unlink($link);
+            unlink($outside);
+        }
+    }
+
+
+    public function testPerAggregateLockFileSupportsExclusiveLocking(): void
+    {
+        $repository = new FileMenuRepository($this->directory);
+        $repository->save(new Menu('menu-1', 'Cafe'));
+
+        $lockPath = $this->directory . DIRECTORY_SEPARATOR . hash('sha256', 'menu-1') . '.lock';
+        self::assertSame(0600, fileperms($lockPath) & 0777);
+
+        $first = fopen($lockPath, 'c+b');
+        $second = fopen($lockPath, 'c+b');
+        self::assertNotFalse($first);
+        self::assertNotFalse($second);
+
+        try {
+            self::assertTrue(flock($first, LOCK_EX | LOCK_NB));
+            self::assertFalse(flock($second, LOCK_EX | LOCK_NB));
+            self::assertTrue(flock($first, LOCK_UN));
+            self::assertTrue(flock($second, LOCK_EX | LOCK_NB));
+        } finally {
+            flock($first, LOCK_UN);
+            flock($second, LOCK_UN);
+            fclose($first);
+            fclose($second);
+        }
+    }
+
+    private function dataPath(string $menuId): string
+    {
+        return $this->directory . DIRECTORY_SEPARATOR . hash('sha256', $menuId) . '.json';
+    }
+}
