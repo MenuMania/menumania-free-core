@@ -9,6 +9,7 @@ use MenuMania\FreeCore\Updater\PackageArchiveEntry;
 use MenuMania\FreeCore\Updater\PackageArchiveValidator;
 use MenuMania\FreeCore\Updater\PackageManifest;
 use MenuMania\FreeCore\Updater\UpdaterException;
+use Throwable;
 
 /**
  * Immutable private ZIP copy used for both inspection and extraction.
@@ -192,10 +193,30 @@ final class ZipPackageArchiveSnapshot implements PackageArchiveSnapshot
         if ($this->closed) {
             return;
         }
-        $this->archive->close();
+        if (!$this->archive->close()) {
+            throw new UpdaterException('The immutable ZIP package snapshot could not be closed safely.');
+        }
         $this->closed = true;
-        if (is_file($this->snapshotPath) && !is_link($this->snapshotPath)) {
-            @unlink($this->snapshotPath);
+
+        clearstatcache(true, $this->snapshotPath);
+        $stat = @lstat($this->snapshotPath);
+        if ($stat === false) {
+            $entries = @scandir(dirname($this->snapshotPath));
+            if ($entries === false || in_array(basename($this->snapshotPath), $entries, true)) {
+                throw new UpdaterException('The private ZIP snapshot file cannot be inspected after close.');
+            }
+            return;
+        }
+        if (
+            (($stat['mode'] & 0170000) !== 0100000)
+            || is_link($this->snapshotPath)
+            || (($stat['mode'] & 0077) !== 0)
+            || $stat['nlink'] !== 1
+        ) {
+            throw new UpdaterException('The private ZIP snapshot file is unsafe during cleanup.');
+        }
+        if (!@unlink($this->snapshotPath)) {
+            throw new UpdaterException('The private ZIP snapshot file could not be removed.');
         }
     }
 
@@ -311,6 +332,10 @@ final class ZipPackageArchiveSnapshot implements PackageArchiveSnapshot
 
     public function __destruct()
     {
-        $this->close();
+        try {
+            $this->close();
+        } catch (Throwable $ignored) {
+            // Destructors must not throw; explicit close() reports cleanup failures.
+        }
     }
 }
