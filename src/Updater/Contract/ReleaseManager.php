@@ -20,6 +20,13 @@ interface ReleaseManager
     public function discardStagingDirectory(string $stagingDirectory): void;
 
     /**
+     * Remove an inactive versioned release left behind before activation.
+     * Implementations must reject the active release and validate the complete
+     * release tree before removal; a missing release is an idempotent no-op.
+     */
+    public function discardInactiveRelease(string $releasePath): void;
+
+    /**
      * Move a completed staging directory into its immutable versioned location.
      * The destination must not already exist.
      */
