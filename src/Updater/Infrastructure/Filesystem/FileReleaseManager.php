@@ -352,6 +352,7 @@ final class FileReleaseManager implements ReleaseManager
         // can fail because the filesystem must update its '..' entry.
         try {
             self::freezePrivateTree($destination);
+            return $this->verifyPromotedDirectory($destination);
         } catch (Throwable $failure) {
             try {
                 if ($this->activeRelease() === $destination) {
