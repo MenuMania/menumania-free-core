@@ -75,8 +75,8 @@ final class FileReleaseManagerTest extends TestCase
 
         self::assertSame(realpath($this->releases . '/1.2.0'), $release);
         self::assertFileExists($release . '/app.php');
-        self::assertSame(0500, fileperms($release) & 0777);
-        self::assertSame(0400, fileperms($release . '/app.php') & 0777);
+        self::assertSame(0555, fileperms($release) & 0777);
+        self::assertSame(0444, fileperms($release . '/app.php') & 0777);
         self::assertDirectoryDoesNotExist($stage);
     }
 
