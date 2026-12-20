@@ -164,3 +164,15 @@ Updater عمومی به DB یا filesystem خاص وابسته نمی‌شود. 
 - CI برای PHP 8.0 تا 8.3 و job پوشش، ext-zip را نصب می‌کند تا تست adapter واقعاً اجرا شود.
 
 این adapter هنوز release installer، pointer switch، migration executor، journal، maintenance/quiescence یا rollback هماهنگ نیست. وجود ZIP Reader به‌تنهایی مجوز نصب یا به‌روزرسانی واقعی ایجاد نمی‌کند.
+
+
+## ۱۱. مدیریت release و pointer فایل‌محور (برش فعلی)
+
+- قرارداد `ReleaseManager` مرز ایجاد staging خصوصی، ارتقای دایرکتوری staging به release نسخه‌دار، خواندن release فعال و فعال‌سازی pointer را تعریف می‌کند.
+- `FileReleaseManager` فقط روی release/staging rootهای از پیش provision شده کار می‌کند؛ rootها باید directory واقعی و بدون symlink باشند، staging private باشد و هر دو روی یک filesystem قرار داشته باشند.
+- شناسهٔ release فقط alphabet محدود دارد؛ staging با نام تصادفی و mode 0700 ساخته می‌شود. promotion فقط برای direct child معتبر staging انجام می‌شود و مقصد release موجود را overwrite نمی‌کند.
+- active pointer باید بیرون release tree و staging tree باشد. اگر pointer موجود regular file، symlink خراب یا اشاره‌گر خارج از release root باشد، عملیات متوقف می‌شود.
+- فعال‌سازی با ساخت symlink موقت در همان parent directory و `rename()` آن روی pointer انجام می‌شود؛ سپس target واقعی دوباره بررسی می‌شود. نبود symlink/rename semantics لازم یا شکست verification باعث خطا می‌شود.
+- release قبلی حذف نمی‌شود؛ بازگرداندن pointer به release قبلی همان primitive `activate()` است، اما این کار به‌تنهایی recovery داده نیست.
+- caller موظف است تمام mutationها را زیر global updater lock اجرا کند. خود lock، journal، maintenance gate، backup/restore و orchestration در این برش وجود ندارند.
+- این primitiveها هنوز در یک flow کامل با ZIP extraction و Migration یکپارچه نشده‌اند. تست‌ها فقط رفتار محلی manager را پوشش می‌دهند؛ durability در قطع برق یا deployment واقعی ادعا نمی‌شود.
