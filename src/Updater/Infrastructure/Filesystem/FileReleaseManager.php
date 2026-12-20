@@ -73,6 +73,7 @@ final class FileReleaseManager implements ReleaseManager
             || $real === false
             || dirname($real) !== $this->stagingRoot
             || (($stat['mode'] & 0077) !== 0)
+            || (($stat['mode'] & 0700) !== 0700)
         ) {
             throw new UpdaterException('The created release staging directory is unsafe.');
         }
