@@ -117,7 +117,7 @@ final class FileMediaStorage implements MediaStorage
 
             // Recheck immediately before rename. The private directory is also
             // required to be writable only by the trusted host process.
-            if (is_link($target) || file_exists($target) || !@rename($temporary, $target)) {
+            if (@lstat($target) !== false || !@rename($temporary, $target)) {
                 throw new FileMediaStorageException('The media object could not be committed.');
             }
             $temporary = null;
