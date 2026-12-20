@@ -52,6 +52,11 @@ final class PackageManifest
             ['schema_version', 'package_id', 'source_version', 'target_version', 'min_php_version', 'files']
         );
 
+        if (!is_array($data)) {
+            throw new UpdaterException('The update manifest structure is invalid.');
+        }
+        /** @var array<string, mixed> $data */
+
         if (!is_int($data['schema_version']) || $data['schema_version'] !== 1) {
             throw new UpdaterException('The update manifest schema is unsupported.');
         }
@@ -76,7 +81,12 @@ final class PackageManifest
             throw new UpdaterException('The minimum PHP version is invalid.');
         }
 
-        if (!is_array($data['files']) || $data['files'] === [] || count($data['files']) > self::MAX_FILES) {
+        if (
+            !is_array($data['files'])
+            || $data['files'] === []
+            || array_keys($data['files']) !== range(0, count($data['files']) - 1)
+            || count($data['files']) > self::MAX_FILES
+        ) {
             throw new UpdaterException('The update manifest file list is empty or exceeds the file limit.');
         }
 
@@ -85,6 +95,10 @@ final class PackageManifest
         $totalBytes = 0;
         foreach ($data['files'] as $file) {
             self::assertExactKeys($file, ['path', 'size', 'sha256']);
+            if (!is_array($file)) {
+                throw new UpdaterException('An update manifest file entry is invalid.');
+            }
+            /** @var array<string, mixed> $file */
 
             if (!is_string($file['path']) || !is_int($file['size']) || !is_string($file['sha256'])) {
                 throw new UpdaterException('An update manifest file entry has invalid fields.');
