@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace MenuMania\\FreeCore\\Updater\\Infrastructure;
+namespace MenuMania\FreeCore\Updater\Infrastructure;
 
-use MenuMania\\FreeCore\\Updater\\Contract\\PackageArchiveReader;
-use MenuMania\\FreeCore\\Updater\\Contract\\PackageArchiveSnapshot;
-use MenuMania\\FreeCore\\Updater\\UpdaterException;
+use MenuMania\FreeCore\Updater\Contract\PackageArchiveReader;
+use MenuMania\FreeCore\Updater\Contract\PackageArchiveSnapshot;
+use MenuMania\FreeCore\Updater\UpdaterException;
 
 /**
  * Opens ZIP packages through a private, bounded snapshot.
@@ -104,8 +104,8 @@ final class ZipPackageArchiveReader implements PackageArchiveReader
             }
         }
 
-        $archive = new \\ZipArchive();
-        $opened = $archive->open($snapshotPath, \\ZipArchive::RDONLY);
+        $archive = new \ZipArchive();
+        $opened = $archive->open($snapshotPath, \ZipArchive::RDONLY);
         if ($opened !== true) {
             @unlink($snapshotPath);
             throw new UpdaterException('The local update package is not a readable ZIP archive.');
