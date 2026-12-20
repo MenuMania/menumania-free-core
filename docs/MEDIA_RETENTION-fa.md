@@ -9,7 +9,7 @@
 - restore یک backup قدیمی می‌تواند reference رسانه‌ای را برگرداند که فایل آن قبلاً طبق سیاست حذف شده است؛ `MediaStorage::retrieve()` در این حالت `null` می‌دهد و UI باید placeholder تصویر ناموجود را نشان دهد.
 
 ## اجرای میزبان
-میزبان باید `MediaRetentionCleanup::run()` را با cadence مناسب اجرا کند. Core scheduler یا سرویس پس‌زمینه ایجاد نمی‌کند. خروجی workflow تعداد رسانه‌های حذف‌شده است.
+میزبان باید `MediaRetentionCleanup::run()` را دست‌کم روزی یک‌بار اجرا کند تا تأخیر پاک‌سازی از یک روز بیشتر نشود. Core scheduler یا سرویس پس‌زمینه ایجاد نمی‌کند. خروجی workflow تعداد رسانه‌های حذف‌شده است.
 
 نمونهٔ wiring:
 
