@@ -214,6 +214,75 @@ final class FileMenuRepositoryTest extends TestCase
         }
     }
 
+    public function testTwoWritersUsingTheSameRevisionCannotLoseAnUpdate(): void
+    {
+        $repository = new FileMenuRepository($this->directory);
+        $repository->save(new Menu('menu-concurrent', 'Original'), null);
+
+        $firstSnapshot = $repository->findSnapshotById('menu-concurrent');
+        $secondSnapshot = $repository->findSnapshotById('menu-concurrent');
+        self::assertNotNull($firstSnapshot);
+        self::assertNotNull($secondSnapshot);
+        self::assertSame(1, $firstSnapshot->revision());
+        self::assertSame(1, $secondSnapshot->revision());
+
+        $firstRevision = $repository->save(
+            $firstSnapshot->menu()->withTitle('Writer one'),
+            $firstSnapshot->revision()
+        );
+        self::assertSame(2, $firstRevision);
+
+        try {
+            $repository->save(
+                $secondSnapshot->menu()->withTitle('Writer two'),
+                $secondSnapshot->revision()
+            );
+            self::fail('A stale writer must not overwrite the first writer.');
+        } catch (MenuConcurrencyException $exception) {
+            self::assertSame('The menu revision does not match the stored revision.', $exception->getMessage());
+        }
+
+        $current = $repository->findSnapshotById('menu-concurrent');
+        self::assertNotNull($current);
+        self::assertSame(2, $current->revision());
+        self::assertSame('Writer one', $current->menu()->title());
+    }
+
+    public function testCreateOnlySaveCannotReplaceAnExistingMenu(): void
+    {
+        $repository = new FileMenuRepository($this->directory);
+        $repository->save(new Menu('menu-create-only', 'Original'), null);
+
+        $this->expectException(MenuConcurrencyException::class);
+        $repository->save(new Menu('menu-create-only', 'Replacement'), null);
+    }
+
+    public function testLegacySchemaOneMenuStartsAtRevisionOneAndUpgradesOnWrite(): void
+    {
+        $menu = new Menu('legacy-menu', 'Legacy');
+        $path = $this->dataPath('legacy-menu');
+        file_put_contents($path, json_encode([
+            'schema_version' => 1,
+            'menu' => [
+                'id' => $menu->id(),
+                'title' => $menu->title(),
+                'active' => true,
+                'categories' => [],
+                'items' => [],
+            ],
+        ], JSON_THROW_ON_ERROR));
+
+        $repository = new FileMenuRepository($this->directory);
+        $snapshot = $repository->findSnapshotById('legacy-menu');
+        self::assertNotNull($snapshot);
+        self::assertSame(1, $snapshot->revision());
+
+        self::assertSame(2, $repository->save($snapshot->menu()->withTitle('Upgraded'), $snapshot->revision()));
+        $document = json_decode((string) file_get_contents($path), true, 512, JSON_THROW_ON_ERROR);
+        self::assertSame(2, $document['schema_version']);
+        self::assertSame(2, $document['revision']);
+    }
+
     private function dataPath(string $menuId): string
     {
         return $this->directory . DIRECTORY_SEPARATOR . hash('sha256', $menuId) . '.json';
