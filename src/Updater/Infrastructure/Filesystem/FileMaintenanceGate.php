@@ -76,6 +76,8 @@ final class FileMaintenanceGate implements MaintenanceGate
                 || (($pathStat['mode'] & 0170000) !== 0100000)
                 || $openedStat['dev'] !== $pathStat['dev']
                 || $openedStat['ino'] !== $pathStat['ino']
+                || $openedStat['nlink'] !== 1
+                || $pathStat['nlink'] !== 1
                 || is_link($this->markerPath)
             ) {
                 throw new UpdaterException('The maintenance marker changed during creation.');
@@ -167,6 +169,8 @@ final class FileMaintenanceGate implements MaintenanceGate
             (($pathStat['mode'] & 0170000) !== 0100000)
             || is_link($this->markerPath)
             || (($pathStat['mode'] & 0077) !== 0)
+            || (($pathStat['mode'] & 07000) !== 0)
+            || $pathStat['nlink'] !== 1
             || $pathStat['size'] < 1
             || $pathStat['size'] > 4096
         ) {
@@ -186,6 +190,8 @@ final class FileMaintenanceGate implements MaintenanceGate
                 || $currentStat === false
                 || $openedStat['dev'] !== $currentStat['dev']
                 || $openedStat['ino'] !== $currentStat['ino']
+                || $openedStat['nlink'] !== 1
+                || $currentStat['nlink'] !== 1
                 || (($openedStat['mode'] & 0170000) !== 0100000)
             ) {
                 throw new UpdaterException('The maintenance marker changed while being read.');
