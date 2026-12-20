@@ -80,6 +80,76 @@ final class FileReleaseManager implements ReleaseManager
         return $real;
     }
 
+    public function discardStagingDirectory(string $stagingDirectory): void
+    {
+        self::directoryStat($this->stagingRoot, true);
+        clearstatcache(true, $stagingDirectory);
+        $stat = @lstat($stagingDirectory);
+        if ($stat === false) {
+            $entries = @scandir($this->stagingRoot);
+            if ($entries === false || in_array(basename($stagingDirectory), $entries, true)) {
+                throw new UpdaterException('The staging directory cannot be inspected safely for cleanup.');
+            }
+            return;
+        }
+
+        $real = realpath($stagingDirectory);
+        if (
+            $real === false
+            || $real !== $stagingDirectory
+            || dirname($real) !== $this->stagingRoot
+            || (($stat['mode'] & 0170000) !== 0040000)
+            || is_link($stagingDirectory)
+            || (($stat['mode'] & 0077) !== 0)
+        ) {
+            throw new UpdaterException('The staging cleanup path is not a private direct child of the staging root.');
+        }
+
+        self::removePrivateTree($real);
+        if (!@rmdir($real)) {
+            throw new UpdaterException('The private staging directory could not be removed.');
+        }
+    }
+
+    private static function removePrivateTree(string $directory): void
+    {
+        $entries = @scandir($directory);
+        if ($entries === false) {
+            throw new UpdaterException('A staging directory could not be inspected during cleanup.');
+        }
+
+        foreach ($entries as $entry) {
+            if ($entry === '.' || $entry === '..') {
+                continue;
+            }
+            $path = $directory . DIRECTORY_SEPARATOR . $entry;
+            clearstatcache(true, $path);
+            $stat = @lstat($path);
+            if ($stat === false || is_link($path)) {
+                throw new UpdaterException('A staging entry changed or is a link during cleanup.');
+            }
+
+            $type = $stat['mode'] & 0170000;
+            if ($type === 0040000) {
+                if (($stat['mode'] & 0077) !== 0) {
+                    throw new UpdaterException('A staging subdirectory has unsafe permissions.');
+                }
+                self::removePrivateTree($path);
+                if (!@rmdir($path)) {
+                    throw new UpdaterException('A staging subdirectory could not be removed.');
+                }
+                continue;
+            }
+
+            if ($type !== 0100000 || (($stat['mode'] & 0077) !== 0) || $stat['nlink'] !== 1) {
+                throw new UpdaterException('A staging file is not a private regular file.');
+            }
+            if (!@unlink($path)) {
+                throw new UpdaterException('A staging file could not be removed.');
+            }
+        }
+    }
+
     public function promoteStagingDirectory(string $stagingDirectory, string $releaseId): string
     {
         self::assertReleaseId($releaseId);
