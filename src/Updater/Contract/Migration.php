@@ -18,7 +18,11 @@ interface Migration
 {
     public function step(): MigrationStep;
 
-    /** Validate all preconditions without changing persistent state. */
+    /**
+     * Validate all preconditions without changing persistent state.
+     * The coordinator may call this more than once, including again after
+     * maintenance has drained concurrent writes.
+     */
     public function preflight(): void;
 
     /** Apply this migration to its declared resource. */
