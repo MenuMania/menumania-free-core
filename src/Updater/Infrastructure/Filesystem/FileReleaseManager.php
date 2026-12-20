@@ -127,6 +127,35 @@ final class FileReleaseManager implements ReleaseManager
         return $promoted;
     }
 
+    public function findRelease(string $releaseId): ?string
+    {
+        self::assertReleaseId($releaseId);
+        self::directoryStat($this->releaseRoot, false);
+        $path = $this->releaseRoot . DIRECTORY_SEPARATOR . $releaseId;
+        clearstatcache(true, $path);
+        $stat = @lstat($path);
+        if ($stat === false) {
+            $entries = @scandir($this->releaseRoot);
+            if ($entries === false || in_array($releaseId, $entries, true)) {
+                throw new UpdaterException('The requested versioned release cannot be inspected safely.');
+            }
+            return null;
+        }
+        if (
+            (($stat['mode'] & 0170000) !== 0040000)
+            || is_link($path)
+        ) {
+            throw new UpdaterException('The requested versioned release is not a regular directory.');
+        }
+
+        $real = realpath($path);
+        if ($real === false || $real !== $path || dirname($real) !== $this->releaseRoot) {
+            throw new UpdaterException('The requested versioned release path is unsafe.');
+        }
+
+        return $real;
+    }
+
     public function activeRelease(): ?string
     {
         $pointerParent = dirname($this->activePointer);
