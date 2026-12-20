@@ -250,6 +250,37 @@ final class FileMenuBackupManagerTest extends TestCase
         }
     }
 
+    public function testRejectsBackupWithPermissivePermissions(): void
+    {
+        $this->repository->save($this->sampleMenu(), null);
+        $backupId = $this->backups->createBackup('menu/opaque:1');
+        chmod($this->backupPath($backupId), 0644);
+
+        $this->expectException(FileMenuBackupException::class);
+        $this->backups->inspect($backupId);
+    }
+
+    public function testRejectsHardLinkedBackupFile(): void
+    {
+        $this->repository->save($this->sampleMenu(), null);
+        $backupId = $this->backups->createBackup('menu/opaque:1');
+        $outside = tempnam(sys_get_temp_dir(), 'menumania-backup-hardlink-');
+        if ($outside === false) {
+            self::fail('Unable to allocate hard-link test path.');
+        }
+        unlink($outside);
+        if (!@link($this->backupPath($backupId), $outside)) {
+            self::markTestSkipped('Hard links are not available in this environment.');
+        }
+
+        try {
+            $this->expectException(FileMenuBackupException::class);
+            $this->backups->inspect($backupId);
+        } finally {
+            unlink($outside);
+        }
+    }
+
     private function sampleMenu(): Menu
     {
         $categoryOne = new Category('category/one', 'menu/opaque:1', 'نوشیدنی', 2, false);
