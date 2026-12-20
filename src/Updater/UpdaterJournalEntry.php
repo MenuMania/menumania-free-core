@@ -154,6 +154,7 @@ final class UpdaterJournalEntry
                 self::PHASE_MIGRATED,
                 self::PHASE_RECOVERING,
                 self::PHASE_RECOVERY_FAILED,
+                self::PHASE_ABORTED,
             ],
             self::PHASE_MIGRATING => [
                 self::PHASE_MIGRATING,
@@ -176,7 +177,7 @@ final class UpdaterJournalEntry
                 self::PHASE_RECOVERING,
                 self::PHASE_RECOVERY_FAILED,
             ],
-            self::PHASE_RECOVERING => [self::PHASE_ROLLED_BACK, self::PHASE_RECOVERY_FAILED],
+            self::PHASE_RECOVERING => [self::PHASE_RECOVERING, self::PHASE_ROLLED_BACK, self::PHASE_RECOVERY_FAILED],
             self::PHASE_RECOVERY_FAILED => [self::PHASE_RECOVERING],
             self::PHASE_COMPLETED => [],
             self::PHASE_ABORTED => [],
