@@ -20,7 +20,7 @@
 - دامنه، workflow و قرارداد تیکتینگ مشترک، با اتصال اختیاری به سرویس پشتیبانی.
 
 ### پیاده‌سازی‌های موجود در Infrastructure
-- FileMenuRepository برای ذخیرهٔ اتمیک aggregate منو.
+- FileMenuRepository برای ذخیرهٔ اتمیک aggregate منو با revision و جلوگیری از lost update.
 - FileMenuBackupManager برای backup/restore مستقل هر Menu؛ backup رسانه و تیکت را پوشش نمی‌دهد.
 - FileMediaStorage برای بایت‌های رسانه با reference opaque.
 - FileTicketRepository با revision و کنترل optimistic concurrency.
