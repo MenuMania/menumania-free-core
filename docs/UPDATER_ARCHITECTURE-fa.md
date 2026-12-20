@@ -88,7 +88,7 @@ Migration معکوس خودکار فرض نمی‌شود. اگر تغییر وا
 ### قرارداد اجرایی و Backup در برش فعلی
 
 - `Contract\\Migration` چرخهٔ host-implemented را به چهار مرحلهٔ صریح تقسیم می‌کند: `step()`، `preflight()` بدون mutation، `apply()` فقط در محدودهٔ step، و `verify()` که در صورت عدم تحقق target باید exception بدهد.
-- `Contract\\MigrationBackupProvider` مرز host برای `create`، `verify` و `restore` یک resource را تعریف می‌کند. پیاده‌سازی میزبان باید backup کامل را قبل از بازگرداندن reference بنویسد؛ verification روی backup مفقود/خراب/ناسازگار باید fail-closed باشد.
+- `Contract\\MigrationBackupProvider` مرز host برای `create`، `verify` و `restore` یک resource را تعریف می‌کند. پیاده‌سازی میزبان باید backup کامل را قبل از بازگرداندن reference بنویسد؛ verification روی backup مفقود/خراب/ناسازگار باید fail-closed باشد. `restore` باید retry-safe/idempotent یا atomic/resumable باشد، چون crash ممکن است پس از restore بعضی resourceها و پیش از تکمیل همه رخ دهد و recovery دوباره اجرا شود؛ `verifyRestored` باید schema و محتوای دقیق را تأیید کند.
 - `MigrationBackupReference` فقط شناسهٔ opaque، resource، schema version و SHA-256 را نگه می‌دارد؛ مسیر فایل، URL یا محل ذخیره‌سازی در Core افشا نمی‌شود.
 - این‌ها قراردادند، نه adapter اجرایی. تا زمانی که یک adapter واقعی و تست‌های شکست/بازیابی آن افزوده نشود، وجود interface به معنی قابلیت backup یا recovery عملیاتی نیست.
 
@@ -184,7 +184,7 @@ ZIP reader به‌تنهایی release installer، pointer switch یا migration
 - `FileReleaseManager` فقط روی release/staging rootهای از پیش provision شده کار می‌کند؛ rootها باید directory واقعی و بدون symlink باشند، staging private باشد و هر دو روی یک filesystem قرار داشته باشند. پس از rename اتمیک و پیش از activation، همهٔ فایل‌ها به 0444 و directoryها به 0555 freeze می‌شوند؛ lookup و activation نیز read-only بودن کل tree، نبود symlink/hardlink و regular بودن entryها را دوباره بررسی می‌کنند. `findRelease(releaseId)` برای بازیابی release قبلی lookup مستقیم و fail-closed فراهم می‌کند. این permission hardening جایگزین جداسازی user نیست؛ برای مقاومت در برابر تغییر توسط process برنامه، runtime باید با UID غیرمالک release tree اجرا شود.
 - شناسهٔ release فقط alphabet محدود دارد؛ staging با نام تصادفی و mode 0700 ساخته می‌شود. promotion فقط برای direct child معتبر staging انجام می‌شود و مقصد release موجود را overwrite نمی‌کند.
 - active pointer باید بیرون release tree و staging tree باشد. اگر pointer موجود regular file، symlink خراب یا اشاره‌گر خارج از release root باشد، عملیات متوقف می‌شود.
-- فعال‌سازی با ساخت symlink موقت در همان parent directory و `rename()` آن روی pointer انجام می‌شود؛ سپس target واقعی دوباره بررسی می‌شود. نبود symlink/rename semantics لازم یا شکست verification باعث خطا می‌شود.
+- فعال‌سازی با ساخت symlink موقت در همان parent directory و `rename()` آن روی pointer انجام می‌شود؛ سپس target واقعی دوباره بررسی می‌شود. تکرار فعال‌سازی همان release باید برای recovery پس از crash امن و idempotent باشد. نبود symlink/rename semantics لازم یا شکست verification باعث خطا می‌شود.
 - release قبلی حذف نمی‌شود؛ بازگرداندن pointer به release قبلی همان primitive `activate()` است، اما این کار به‌تنهایی recovery داده نیست.
 - permissionهای read-only مانع تغییر توسط مالک deployment نمی‌شوند؛ profile میزبان باید runtime را با UID غیرمالک اجرا کند. مالکیت/ACL و جداسازی user در سطح deployment خارج از این adapter است.
 - caller موظف است تمام mutationها را زیر global updater lock اجرا کند. `FileUpdaterLock`، `MaintenanceGate`، journal و `UpdaterCoordinator` اکنون در Core وجود دارند.
