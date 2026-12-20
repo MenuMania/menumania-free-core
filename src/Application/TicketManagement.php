@@ -7,16 +7,13 @@ namespace MenuMania\FreeCore\Application;
 use DateTimeImmutable;
 use MenuMania\FreeCore\Contract\IdGenerator;
 use MenuMania\FreeCore\Contract\TicketRepository;
+use MenuMania\FreeCore\Contract\TicketRepositorySnapshot;
 use MenuMania\FreeCore\Domain\Ticket;
 use MenuMania\FreeCore\Domain\TicketDiagnosticContext;
 use MenuMania\FreeCore\Domain\TicketMessage;
 use MenuMania\FreeCore\Domain\TicketStatus;
 
-/**
- * Framework-independent ticket workflows.
- *
- * The host must authenticate and authorize the actor before invoking a method.
- */
+/** Framework-independent ticket workflows with revision-checked persistence. */
 final class TicketManagement
 {
     private TicketRepository $tickets;
@@ -55,7 +52,7 @@ final class TicketManagement
             [$message]
         );
 
-        $this->tickets->save($ticket);
+        $this->tickets->save($ticket, null);
 
         return $ticket;
     }
@@ -67,7 +64,7 @@ final class TicketManagement
         DateTimeImmutable $createdAt,
         ?TicketDiagnosticContext $diagnostics = null
     ): Ticket {
-        $ticket = $this->loadTicket($ticketId);
+        $snapshot = $this->loadTicket($ticketId);
         $message = new TicketMessage(
             $this->ids->generate(),
             $ticketId,
@@ -76,28 +73,28 @@ final class TicketManagement
             $createdAt,
             $diagnostics
         );
-        $updated = $ticket->appendMessage($message);
-        $this->tickets->save($updated);
+        $updated = $snapshot->ticket()->appendMessage($message);
+        $this->tickets->save($updated, $snapshot->revision());
 
         return $updated;
     }
 
     public function transitionStatus(string $ticketId, string $status): Ticket
     {
-        $ticket = $this->loadTicket($ticketId);
-        $updated = $ticket->transitionTo($status);
-        $this->tickets->save($updated);
+        $snapshot = $this->loadTicket($ticketId);
+        $updated = $snapshot->ticket()->transitionTo($status);
+        $this->tickets->save($updated, $snapshot->revision());
 
         return $updated;
     }
 
-    private function loadTicket(string $ticketId): Ticket
+    private function loadTicket(string $ticketId): TicketRepositorySnapshot
     {
-        $ticket = $this->tickets->findById($ticketId);
-        if ($ticket === null) {
+        $snapshot = $this->tickets->findById($ticketId);
+        if ($snapshot === null) {
             throw new TicketNotFoundException($ticketId);
         }
 
-        return $ticket;
+        return $snapshot;
     }
 }
