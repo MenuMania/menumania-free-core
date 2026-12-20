@@ -73,6 +73,14 @@ Migration معکوس خودکار فرض نمی‌شود. اگر تغییر وا
 - این value objectها migration را اجرا، backup ایجاد، وضعیت واقعی resource را کشف یا recovery را تضمین نمی‌کنند. این موارد تا پیاده‌سازی و آزمون adapterهای صریح، پشتیبانی‌شده محسوب نمی‌شوند.
 - جمع فضای اعلام‌شده صرفاً مجموع برآوردهای stepهاست و به‌تنهایی معیار کافی برای اثبات فضای peak موردنیاز نیست؛ preflight میزبان باید فضای واقعی staging، backup و اجرای migration را جداگانه بررسی کند.
 
+
+### قرارداد اجرایی و Backup در برش فعلی
+
+- `Contract\\Migration` چرخهٔ host-implemented را به چهار مرحلهٔ صریح تقسیم می‌کند: `step()`، `preflight()` بدون mutation، `apply()` فقط در محدودهٔ step، و `verify()` که در صورت عدم تحقق target باید exception بدهد.
+- `Contract\\MigrationBackupProvider` مرز host برای `create`، `verify` و `restore` یک resource را تعریف می‌کند. پیاده‌سازی میزبان باید backup کامل را قبل از بازگرداندن reference بنویسد؛ verification روی backup مفقود/خراب/ناسازگار باید fail-closed باشد.
+- `MigrationBackupReference` فقط شناسهٔ opaque، resource، schema version و SHA-256 را نگه می‌دارد؛ مسیر فایل، URL یا محل ذخیره‌سازی در Core افشا نمی‌شود.
+- این‌ها قراردادند، نه adapter اجرایی. تا زمانی که یک adapter واقعی و تست‌های شکست/بازیابی آن افزوده نشود، وجود interface به معنی قابلیت backup یا recovery عملیاتی نیست.
+
 ## 6. پروتکل تراکنشی ارتقا
 
 چون تعویض pointer و تغییر چند منبع داده یک تراکنش اتمیک مشترک نیستند، Updater باید این توالی را اجرا کند:
