@@ -159,6 +159,18 @@ final class ZipPackageArchiveReaderTest extends TestCase
         (new ZipPackageArchiveReader($this->snapshots))->open($link);
     }
 
+
+    public function testRejectsSpecialPermissionBitsOnSnapshotDirectory(): void
+    {
+        $this->writeZip(['src/Updater.php' => 'ok']);
+        if (!@chmod($this->snapshots, 02700) || (fileperms($this->snapshots) & 07000) === 0) {
+            self::markTestSkipped('Special directory permission bits cannot be set in this environment.');
+        }
+
+        $this->expectException(UpdaterException::class);
+        (new ZipPackageArchiveReader($this->snapshots))->open($this->source);
+    }
+
     public function testRejectsNonPrivateSnapshotDirectory(): void
     {
         chmod($this->snapshots, 0755);
