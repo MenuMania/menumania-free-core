@@ -183,6 +183,47 @@ final class FileMediaStorageTest extends TestCase
         );
     }
 
+    public function testFailsClosedWhenWriteLockCannotBeOpened(): void
+    {
+        $reference = 'media/blocked-write';
+        self::assertTrue(mkdir($this->lockPath($reference)));
+
+        try {
+            $storage = new FileMediaStorage(
+                $this->directory,
+                new FixedMediaIdGenerator($reference),
+                4096,
+                ['image/png']
+            );
+
+            $this->expectException(FileMediaStorageException::class);
+            $storage->store($this->png(), 'image/png');
+        } finally {
+            rmdir($this->lockPath($reference));
+        }
+    }
+
+    public function testRejectsCorruptedStoredContentDuringRead(): void
+    {
+        $reference = $this->storage->store($this->png(), 'image/png');
+        self::assertNotFalse(file_put_contents($this->mediaPath($reference), 'corrupted media bytes'));
+
+        $this->expectException(FileMediaStorageException::class);
+        $this->storage->retrieve($reference);
+    }
+
+    public function testRejectsStoredMediaThatExceedsReadLimit(): void
+    {
+        $reference = $this->storage->store($this->png(), 'image/png');
+        self::assertNotFalse(file_put_contents(
+            $this->mediaPath($reference),
+            str_repeat('x', 4097)
+        ));
+
+        $this->expectException(FileMediaStorageException::class);
+        $this->storage->retrieve($reference);
+    }
+
     private function png(): string
     {
         $bytes = base64_decode(
