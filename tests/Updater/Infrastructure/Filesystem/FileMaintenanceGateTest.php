@@ -7,6 +7,7 @@ namespace MenuMania\FreeCore\Tests\Updater\Infrastructure\Filesystem;
 use DateTimeImmutable;
 use MenuMania\FreeCore\Contract\Clock;
 use MenuMania\FreeCore\Updater\Infrastructure\Filesystem\FileMaintenanceGate;
+use MenuMania\FreeCore\Updater\Contract\WriteQuiescenceController;
 use MenuMania\FreeCore\Updater\UpdaterException;
 use PHPUnit\Framework\TestCase;
 
@@ -14,6 +15,7 @@ final class FileMaintenanceGateTest extends TestCase
 {
     private string $root;
     private FileMaintenanceGate $gate;
+    private FakeWriteQuiescenceController $quiescence;
 
     protected function setUp(): void
     {
@@ -25,7 +27,8 @@ final class FileMaintenanceGateTest extends TestCase
                 return new DateTimeImmutable('2026-12-20T02:00:00+00:00');
             }
         };
-        $this->gate = new FileMaintenanceGate($this->root, $clock);
+        $this->quiescence = new FakeWriteQuiescenceController();
+        $this->gate = new FileMaintenanceGate($this->root, $clock, $this->quiescence);
     }
 
     protected function tearDown(): void
@@ -49,8 +52,10 @@ final class FileMaintenanceGateTest extends TestCase
         $this->gate->enter('update-2026-12-20');
         self::assertTrue($this->gate->isActive());
         self::assertSame(0600, fileperms($this->root . '/maintenance.json') & 0777);
+        self::assertSame(1, $this->quiescence->blockCount);
 
         $this->gate->leave('update-2026-12-20');
+        self::assertSame(1, $this->quiescence->resumeCount);
         self::assertFalse($this->gate->isActive());
     }
 
@@ -63,6 +68,33 @@ final class FileMaintenanceGateTest extends TestCase
         self::assertTrue($this->gate->isActive());
         $this->gate->leave('same-update');
         self::assertFalse($this->gate->isActive());
+    }
+
+
+    public function testBlockFailureLeavesPersistentMarkerActive(): void
+    {
+        $this->quiescence->failBlock = true;
+        $this->expectException(UpdaterException::class);
+        try {
+            $this->gate->enter('blocked-update');
+        } finally {
+            self::assertTrue($this->gate->isActive());
+        }
+    }
+
+    public function testResumeFailureKeepsPersistentMarkerActive(): void
+    {
+        $this->gate->enter('blocked-update');
+        $this->quiescence->failResume = true;
+
+        try {
+            $this->gate->leave('blocked-update');
+            self::fail('A failed resume must not remove the maintenance marker.');
+        } catch (UpdaterException $exception) {
+            self::assertStringContainsString('resume', $exception->getMessage());
+        }
+
+        self::assertTrue($this->gate->isActive());
     }
 
     public function testRefusesSecondEntryAndDoesNotReplaceCurrentOperation(): void
@@ -116,5 +148,30 @@ final class FileMaintenanceGateTest extends TestCase
     {
         $this->expectException(UpdaterException::class);
         $this->gate->enter('../unsafe');
+    }
+}
+
+
+final class FakeWriteQuiescenceController implements WriteQuiescenceController
+{
+    public int $blockCount = 0;
+    public int $resumeCount = 0;
+    public bool $failBlock = false;
+    public bool $failResume = false;
+
+    public function blockAndDrain(): void
+    {
+        $this->blockCount++;
+        if ($this->failBlock) {
+            throw new UpdaterException('Simulated quiescence block failure.');
+        }
+    }
+
+    public function resume(): void
+    {
+        $this->resumeCount++;
+        if ($this->failResume) {
+            throw new UpdaterException('Simulated quiescence resume failure.');
+        }
     }
 }
