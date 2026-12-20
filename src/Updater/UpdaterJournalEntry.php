@@ -66,20 +66,19 @@ final class UpdaterJournalEntry
         }
         if (
             count($backupReferences) > 64
-            || array_keys($backupReferences) !== range(0, count($backupReferences) - 1)
+            || ($backupReferences !== [] && array_keys($backupReferences) !== range(0, count($backupReferences) - 1))
         ) {
             throw new UpdaterException('The updater journal backup reference list is invalid.');
         }
         $seen = [];
         foreach ($backupReferences as $reference) {
-            if (!is_string($reference)) {
+            if (!$reference instanceof MigrationBackupReference) {
                 throw new UpdaterException('An updater journal backup reference is invalid.');
             }
-            self::assertIdentifier($reference, 'backup reference');
-            if (isset($seen[$reference])) {
+            if (isset($seen[$reference->id()])) {
                 throw new UpdaterException('The updater journal contains a duplicate backup reference.');
             }
-            $seen[$reference] = true;
+            $seen[$reference->id()] = true;
         }
 
         $this->operationId = $operationId;
@@ -127,7 +126,7 @@ final class UpdaterJournalEntry
         return $this->stepId;
     }
 
-    /** @return string[] */
+    /** @return MigrationBackupReference[] */
     public function backupReferences(): array
     {
         return $this->backupReferences;
@@ -196,7 +195,14 @@ final class UpdaterJournalEntry
                 'started_at' => $this->startedAt->format(DateTimeInterface::ATOM),
                 'updated_at' => $this->updatedAt->format(DateTimeInterface::ATOM),
                 'step_id' => $this->stepId,
-                'backup_references' => $this->backupReferences,
+                'backup_references' => array_map(static function (MigrationBackupReference $reference): array {
+                    return [
+                        'id' => $reference->id(),
+                        'resource' => $reference->resource(),
+                        'schema_version' => $reference->schemaVersion(),
+                        'sha256' => $reference->sha256(),
+                    ];
+                }, $this->backupReferences),
             ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
         } catch (JsonException $exception) {
             throw new UpdaterException('The updater journal entry could not be encoded.', 0, $exception);
@@ -239,8 +245,29 @@ final class UpdaterJournalEntry
             || !is_string($data['updated_at'])
             || ($data['step_id'] !== null && !is_string($data['step_id']))
             || !is_array($data['backup_references'])
+            || ($data['backup_references'] !== [] && array_keys($data['backup_references']) !== range(0, count($data['backup_references']) - 1))
         ) {
             throw new UpdaterException('The updater journal entry fields are invalid.');
+        }
+
+        $backupReferences = [];
+        foreach ($data['backup_references'] as $reference) {
+            if (
+                !is_array($reference)
+                || array_keys($reference) !== ['id', 'resource', 'schema_version', 'sha256']
+                || !is_string($reference['id'] ?? null)
+                || !is_string($reference['resource'] ?? null)
+                || !is_int($reference['schema_version'] ?? null)
+                || !is_string($reference['sha256'] ?? null)
+            ) {
+                throw new UpdaterException('An updater journal backup reference schema is invalid.');
+            }
+            $backupReferences[] = new MigrationBackupReference(
+                $reference['id'],
+                $reference['resource'],
+                $reference['schema_version'],
+                $reference['sha256']
+            );
         }
 
         return new self(
@@ -251,7 +278,7 @@ final class UpdaterJournalEntry
             self::parseTimestamp($data['started_at']),
             self::parseTimestamp($data['updated_at']),
             $data['step_id'],
-            $data['backup_references']
+            $backupReferences
         );
     }
 
