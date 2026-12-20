@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace MenuMania\FreeCore\Infrastructure\Filesystem;
 
 use JsonException;
+use MenuMania\FreeCore\Contract\MenuConcurrencyException;
 use MenuMania\FreeCore\Contract\MenuRepository;
+use MenuMania\FreeCore\Contract\MenuRepositorySnapshot;
 use MenuMania\FreeCore\Domain\Category;
 use MenuMania\FreeCore\Domain\Menu;
 use MenuMania\FreeCore\Domain\MenuItem;
