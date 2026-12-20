@@ -11,8 +11,11 @@ use MenuMania\FreeCore\Updater\MigrationBackupReference;
  *
  * create() must return only after a complete backup has been written.
  * verify() must fail closed on missing, corrupt, incompatible or inaccessible
- * backup data. restore() must restore the referenced resource and source schema
- * version; the caller must verify the restored state before leaving maintenance.
+ * backup data. restore() must be retry-safe/idempotent because crash recovery may
+ * repeat it after a partial multi-resource restore. It must restore the referenced
+ * resource and source schema version; the caller verifies exact restored contents
+ * and schema before leaving maintenance. Non-idempotent adapters must provide an
+ * atomic or resumable restore mechanism with equivalent retry safety.
  */
 interface MigrationBackupProvider
 {
