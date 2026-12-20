@@ -8,10 +8,13 @@ use DateTimeImmutable;
 use MenuMania\FreeCore\Application\TicketManagement;
 use MenuMania\FreeCore\Application\TicketNotFoundException;
 use MenuMania\FreeCore\Contract\IdGenerator;
+use MenuMania\FreeCore\Contract\TicketConcurrencyException;
 use MenuMania\FreeCore\Contract\TicketRepository;
+use MenuMania\FreeCore\Contract\TicketRepositorySnapshot;
 use MenuMania\FreeCore\Domain\DomainValidationException;
 use MenuMania\FreeCore\Domain\Ticket;
 use MenuMania\FreeCore\Domain\TicketDiagnosticContext;
+use MenuMania\FreeCore\Domain\TicketMessage;
 use PHPUnit\Framework\TestCase;
 
 final class TicketManagementTest extends TestCase
@@ -38,10 +41,11 @@ final class TicketManagementTest extends TestCase
         self::assertSame('open', $created->status());
         self::assertCount(1, $created->messages());
         self::assertSame('generated-2', $created->messages()[0]->id());
-        self::assertSame($created, $repository->findById($created->id()));
+        self::assertSame($created, $repository->findById($created->id())->ticket());
+        self::assertSame(1, $repository->findById($created->id())->revision());
     }
 
-    public function testAppendsMessageWithoutChangingStatus(): void
+    public function testAppendsMessageWithoutChangingStatusAndIncrementsRevision(): void
     {
         [$service, $repository] = $this->service();
         $ticket = $service->createTicket(
@@ -60,7 +64,8 @@ final class TicketManagementTest extends TestCase
 
         self::assertCount(2, $updated->messages());
         self::assertSame('open', $updated->status());
-        self::assertCount(2, $repository->findById($ticket->id())->messages());
+        self::assertCount(2, $repository->findById($ticket->id())->ticket()->messages());
+        self::assertSame(2, $repository->findById($ticket->id())->revision());
     }
 
     public function testTransitionsTicketAndPersistsIt(): void
@@ -77,7 +82,8 @@ final class TicketManagementTest extends TestCase
         $updated = $service->transitionStatus($ticket->id(), 'waiting_for_support');
 
         self::assertSame('waiting_for_support', $updated->status());
-        self::assertSame('waiting_for_support', $repository->findById($ticket->id())->status());
+        self::assertSame('waiting_for_support', $repository->findById($ticket->id())->ticket()->status());
+        self::assertSame(2, $repository->findById($ticket->id())->revision());
     }
 
     public function testRejectsInvalidTransitionWithoutSaving(): void
@@ -98,7 +104,8 @@ final class TicketManagementTest extends TestCase
             self::assertSame('Ticket status transition is not allowed.', $exception->getMessage());
         }
 
-        self::assertSame('open', $repository->findById($ticket->id())->status());
+        self::assertSame('open', $repository->findById($ticket->id())->ticket()->status());
+        self::assertSame(1, $repository->findById($ticket->id())->revision());
     }
 
     public function testPassesAllowlistedDiagnosticsToInitialMessage(): void
@@ -124,28 +131,81 @@ final class TicketManagementTest extends TestCase
         $this->expectException(TicketNotFoundException::class);
         $service->appendMessage('missing', 'actor', 'Message', new DateTimeImmutable());
     }
+
+    public function testRepositoryRejectsStaleRevisionWithoutReplacingNewerAggregate(): void
+    {
+        [$service, $repository] = $this->service();
+        $ticket = $service->createTicket(
+            'Subject',
+            'general',
+            'requester-ref',
+            'Initial',
+            new DateTimeImmutable()
+        );
+        $stale = $repository->findById($ticket->id());
+        $repository->save($stale->ticket()->transitionTo('waiting_for_support'), $stale->revision());
+
+        try {
+            $repository->save(
+                $stale->ticket()->appendMessage(new TicketMessage(
+                    'stale-message',
+                    $ticket->id(),
+                    'support-ref',
+                    'This stale write must not replace the newer state.',
+                    new DateTimeImmutable()
+                )),
+                $stale->revision()
+            );
+            self::fail('A stale write must be rejected.');
+        } catch (TicketConcurrencyException $exception) {
+            self::assertSame('The ticket revision does not match the stored revision.', $exception->getMessage());
+        }
+
+        $stored = $repository->findById($ticket->id());
+        self::assertSame('waiting_for_support', $stored->ticket()->status());
+        self::assertCount(1, $stored->ticket()->messages());
+        self::assertSame(2, $stored->revision());
+    }
 }
 
 final class InMemoryTicketRepository implements TicketRepository
 {
-    /** @var array<string, Ticket> */
+    /** @var array<string, TicketRepositorySnapshot> */
     private array $tickets = [];
 
     public function __construct(?Ticket $ticket)
     {
         if ($ticket !== null) {
-            $this->tickets[$ticket->id()] = $ticket;
+            $this->tickets[$ticket->id()] = new TicketRepositorySnapshot($ticket, 1);
         }
     }
 
-    public function findById(string $ticketId): ?Ticket
+    public function findById(string $ticketId): ?TicketRepositorySnapshot
     {
         return $this->tickets[$ticketId] ?? null;
     }
 
-    public function save(Ticket $ticket): void
+    public function save(Ticket $ticket, ?int $expectedRevision): int
     {
-        $this->tickets[$ticket->id()] = $ticket;
+        $current = $this->tickets[$ticket->id()] ?? null;
+        if ($expectedRevision === null) {
+            if ($current !== null) {
+                throw new TicketConcurrencyException();
+            }
+            $nextRevision = 1;
+        } else {
+            if ($current === null || $current->revision() !== $expectedRevision || $expectedRevision < 1) {
+                throw new TicketConcurrencyException();
+            }
+            if ($expectedRevision === PHP_INT_MAX) {
+                throw new TicketConcurrencyException();
+            }
+            $nextRevision = $expectedRevision + 1;
+        }
+
+        $this->tickets[$ticket->id()] = new TicketRepositorySnapshot($ticket, $nextRevision);
+
+        return $nextRevision;
     }
 }
 

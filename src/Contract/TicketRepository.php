@@ -8,16 +8,19 @@ use MenuMania\FreeCore\Domain\Ticket;
 
 /**
  * Persistence boundary for a complete Ticket aggregate and its append-only history.
- *
- * Implementations must scope every operation to the authenticated host context
- * and persist each aggregate update atomically. Core does not provide identity,
- * tenant context, database access or transport.
+ * Implementations must scope operations to the authenticated host context and
+ * atomically compare the expected revision before persisting an aggregate.
  */
 interface TicketRepository
 {
-    /** Return the complete ticket aggregate, or null when it does not exist. */
-    public function findById(string $ticketId): ?Ticket;
+    /** Return the complete aggregate and current revision, or null when absent. */
+    public function findById(string $ticketId): ?TicketRepositorySnapshot;
 
-    /** Atomically create or replace the complete ticket aggregate. */
-    public function save(Ticket $ticket): void;
+    /**
+     * Create when expectedRevision is null; otherwise replace only when the
+     * stored revision equals expectedRevision. Return the new persisted revision.
+     *
+     * @throws TicketConcurrencyException when create/update is stale or conflicts.
+     */
+    public function save(Ticket $ticket, ?int $expectedRevision): int;
 }
