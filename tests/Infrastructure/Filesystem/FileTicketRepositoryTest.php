@@ -7,7 +7,6 @@ namespace MenuMania\FreeCore\Tests\Infrastructure\Filesystem;
 use DateTimeImmutable;
 use MenuMania\FreeCore\Contract\TicketConcurrencyException;
 use MenuMania\FreeCore\Contract\TicketHistoryMutationException;
-use MenuMania\FreeCore\Contract\TicketHistoryMutationException;
 use MenuMania\FreeCore\Domain\Ticket;
 use MenuMania\FreeCore\Domain\TicketDiagnosticContext;
 use MenuMania\FreeCore\Domain\TicketMessage;
