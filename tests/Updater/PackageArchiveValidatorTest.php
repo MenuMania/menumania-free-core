@@ -38,6 +38,20 @@ final class PackageArchiveValidatorTest extends TestCase
         ];
     }
 
+
+    public function testArchiveEntryRejectsWindowsReservedSegments(): void
+    {
+        $this->expectException(UpdaterException::class);
+        new PackageArchiveEntry('src/CON.txt', 'file', 1, str_repeat('a', 64));
+    }
+
+    public function testArchiveEntryRejectsExcessiveDirectoryDepth(): void
+    {
+        $path = implode('/', array_merge(['src'], array_fill(0, 32, 'nested'), ['file.php']));
+        $this->expectException(UpdaterException::class);
+        new PackageArchiveEntry($path, 'file', 1, str_repeat('a', 64));
+    }
+
     public function testAcceptsExactManifestFilesAndImpliedDirectories(): void
     {
         (new PackageArchiveValidator())->validate(
