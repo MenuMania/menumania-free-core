@@ -90,6 +90,7 @@ final class FileReleaseManager implements ReleaseManager
             || (($sourceStat['mode'] & 0170000) !== 0040000)
             || is_link($stagingDirectory)
             || $source === false
+            || $source !== $stagingDirectory
             || dirname($source) !== $this->stagingRoot
             || (($sourceStat['mode'] & 0077) !== 0)
         ) {
@@ -165,6 +166,7 @@ final class FileReleaseManager implements ReleaseManager
             || (($releaseStat['mode'] & 0170000) !== 0040000)
             || is_link($releasePath)
             || $release === false
+            || $release !== $releasePath
             || dirname($release) !== $this->releaseRoot
         ) {
             throw new UpdaterException('The requested active release is not a valid direct child of the release root.');
