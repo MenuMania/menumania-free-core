@@ -140,6 +140,17 @@ final class FileReleaseManagerTest extends TestCase
         $this->manager->activate($this->releases . '/linked');
     }
 
+
+    public function testRejectsActivePointerInsideReleaseTree(): void
+    {
+        $this->expectException(UpdaterException::class);
+        new FileReleaseManager(
+            $this->releases,
+            $this->staging,
+            $this->releases . '/current'
+        );
+    }
+
     public function testRejectsNonPrivateStagingRoot(): void
     {
         chmod($this->staging, 0755);
