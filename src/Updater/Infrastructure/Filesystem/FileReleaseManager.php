@@ -174,6 +174,51 @@ final class FileReleaseManager implements ReleaseManager
         }
     }
 
+    private static function validatePrivateTree(string $directory): void
+    {
+        clearstatcache(true, $directory);
+        $directoryStat = @lstat($directory);
+        if (
+            $directoryStat === false
+            || (($directoryStat['mode'] & 0170000) !== 0040000)
+            || is_link($directory)
+            || (($directoryStat['mode'] & 0777) !== 0700)
+            || (($directoryStat['mode'] & 07000) !== 0)
+        ) {
+            throw new UpdaterException('A staging directory is not a private writable directory.');
+        }
+
+        $entries = @scandir($directory);
+        if ($entries === false) {
+            throw new UpdaterException('A staging directory could not be inspected before promotion.');
+        }
+        foreach ($entries as $entry) {
+            if ($entry === '.' || $entry === '..') {
+                continue;
+            }
+            $path = $directory . DIRECTORY_SEPARATOR . $entry;
+            clearstatcache(true, $path);
+            $stat = @lstat($path);
+            if (
+                $stat === false
+                || is_link($path)
+                || (($stat['mode'] & 0077) !== 0)
+                || (($stat['mode'] & 07000) !== 0)
+            ) {
+                throw new UpdaterException('A staging entry is linked or not private.');
+            }
+
+            $type = $stat['mode'] & 0170000;
+            if ($type === 0040000) {
+                self::validatePrivateTree($path);
+                continue;
+            }
+            if ($type !== 0100000 || $stat['nlink'] !== 1 || (($stat['mode'] & 0777) !== 0600)) {
+                throw new UpdaterException('A staging file is not a private regular file.');
+            }
+        }
+    }
+
     private static function freezePrivateTree(string $directory): void
     {
         clearstatcache(true, $directory);
@@ -293,7 +338,7 @@ final class FileReleaseManager implements ReleaseManager
         if (@lstat($destination) !== false) {
             throw new UpdaterException('The target release directory already exists.');
         }
-        self::freezePrivateTree($source);
+        self::validatePrivateTree($source);
         error_clear_last();
         if (!@rename($source, $destination)) {
             $lastError = error_get_last();
@@ -302,6 +347,9 @@ final class FileReleaseManager implements ReleaseManager
                 : 'unknown filesystem error';
             throw new UpdaterException('The staged release could not be promoted atomically: ' . $reason);
         }
+        // Freeze only after rename: moving a read-only directory across parents
+        // can fail because the filesystem must update its '..' entry.
+        self::freezePrivateTree($destination);
 
         return $this->verifyPromotedDirectory($destination);
     }
