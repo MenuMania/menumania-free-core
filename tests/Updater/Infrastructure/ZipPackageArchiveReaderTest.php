@@ -122,6 +122,25 @@ final class ZipPackageArchiveReaderTest extends TestCase
         }
     }
 
+
+    public function testSnapshotCloseIsIdempotentAndDisablesFurtherReads(): void
+    {
+        $this->writeZip(['src/Updater.php' => 'ok']);
+        $snapshot = (new ZipPackageArchiveReader($this->snapshots))->open($this->source);
+        $snapshot->close();
+        $snapshot->close();
+
+        self::assertSame([], glob($this->snapshots . '/*'));
+        $this->expectException(UpdaterException::class);
+        $snapshot->entries();
+    }
+
+    public function testRejectsStreamWrapperPackageInput(): void
+    {
+        $this->expectException(UpdaterException::class);
+        (new ZipPackageArchiveReader($this->snapshots))->open('data://text/plain,not-a-local-file');
+    }
+
     public function testRejectsNonRegularPackageInput(): void
     {
         $this->expectException(UpdaterException::class);
