@@ -7,7 +7,9 @@ namespace MenuMania\FreeCore\Tests\Application;
 use MenuMania\FreeCore\Application\MenuManagement;
 use MenuMania\FreeCore\Application\MenuNotFoundException;
 use MenuMania\FreeCore\Contract\IdGenerator;
+use MenuMania\FreeCore\Contract\MenuConcurrencyException;
 use MenuMania\FreeCore\Contract\MenuRepository;
+use MenuMania\FreeCore\Contract\MenuRepositorySnapshot;
 use MenuMania\FreeCore\Domain\Category;
 use MenuMania\FreeCore\Domain\DomainValidationException;
 use MenuMania\FreeCore\Domain\Menu;
@@ -206,6 +208,7 @@ final class MenuManagementTest extends TestCase
 final class InMemoryMenuRepository implements MenuRepository
 {
     private ?Menu $stored;
+    private int $revision = 1;
 
     public function __construct(?Menu $menu)
     {
@@ -219,9 +222,27 @@ final class InMemoryMenuRepository implements MenuRepository
             : null;
     }
 
-    public function save(Menu $menu): void
+    public function findSnapshotById(string $menuId): ?MenuRepositorySnapshot
     {
+        $menu = $this->findById($menuId);
+        return $menu === null ? null : new MenuRepositorySnapshot($menu, $this->revision);
+    }
+
+    public function save(Menu $menu, ?int $expectedRevision): int
+    {
+        if ($this->stored === null) {
+            if ($expectedRevision !== null) {
+                throw new MenuConcurrencyException();
+            }
+            $this->revision = 1;
+        } else {
+            if ($expectedRevision === null || $expectedRevision !== $this->revision) {
+                throw new MenuConcurrencyException();
+            }
+            $this->revision++;
+        }
         $this->stored = $menu;
+        return $this->revision;
     }
 
     public function menu(): Menu
