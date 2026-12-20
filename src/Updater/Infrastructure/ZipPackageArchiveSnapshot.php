@@ -141,6 +141,7 @@ final class ZipPackageArchiveSnapshot implements PackageArchiveSnapshot
         $entries = $this->entries();
         (new PackageArchiveValidator())->validate($manifest, $entries, $allowedPathPrefixes);
 
+        clearstatcache(true, $stagingDirectory);
         $rootStat = @lstat($stagingDirectory);
         $root = realpath($stagingDirectory);
         if (
@@ -148,7 +149,10 @@ final class ZipPackageArchiveSnapshot implements PackageArchiveSnapshot
             || (($rootStat['mode'] & 0170000) !== 0040000)
             || is_link($stagingDirectory)
             || $root === false
+            || $root !== $stagingDirectory
             || (($rootStat['mode'] & 0077) !== 0)
+            || (($rootStat['mode'] & 0700) !== 0700)
+            || (($rootStat['mode'] & 07000) !== 0)
         ) {
             throw new UpdaterException('The extraction staging directory must be private and pre-existing.');
         }
@@ -159,18 +163,24 @@ final class ZipPackageArchiveSnapshot implements PackageArchiveSnapshot
             $parent = $root;
             foreach ($segments as $segment) {
                 $parent .= DIRECTORY_SEPARATOR . $segment;
+                clearstatcache(true, $parent);
                 $stat = @lstat($parent);
                 if ($stat === false) {
                     if (!@mkdir($parent, 0700)) {
                         throw new UpdaterException('A private extraction directory could not be created.');
                     }
+                    clearstatcache(true, $parent);
                     $stat = @lstat($parent);
                 }
+                $parentReal = realpath($parent);
                 if (
                     $stat === false
                     || (($stat['mode'] & 0170000) !== 0040000)
                     || is_link($parent)
+                    || $parentReal !== $parent
                     || (($stat['mode'] & 0077) !== 0)
+                    || (($stat['mode'] & 0700) !== 0700)
+                    || (($stat['mode'] & 07000) !== 0)
                 ) {
                     throw new UpdaterException('The extraction path contains an unsafe directory.');
                 }
