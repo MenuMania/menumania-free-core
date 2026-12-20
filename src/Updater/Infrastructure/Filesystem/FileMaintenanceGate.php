@@ -94,8 +94,16 @@ final class FileMaintenanceGate implements MaintenanceGate
             }
         }
 
+        $this->verifyEnteredMarker($operationId);
+    }
+
+    private function verifyEnteredMarker(string $operationId): void
+    {
         $state = $this->readState();
-        if ($state === null || $state['operation_id'] !== $operationId) {
+        if ($state === null) {
+            throw new UpdaterException('The maintenance marker failed post-write verification.');
+        }
+        if (!hash_equals($state['operation_id'], $operationId)) {
             throw new UpdaterException('The maintenance marker failed post-write verification.');
         }
     }
@@ -204,6 +212,7 @@ final class FileMaintenanceGate implements MaintenanceGate
 
     private static function assertPrivateDirectory(string $path): void
     {
+        clearstatcache(true, $path);
         $stat = @lstat($path);
         $real = realpath($path);
         if (
