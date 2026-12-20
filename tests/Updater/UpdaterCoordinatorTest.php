@@ -398,6 +398,7 @@ final class UpdaterCoordinatorTest extends TestCase
         self::assertTrue($this->coordinator()->recover());
         self::assertSame(['menu' => 1], $this->versions->versions);
         self::assertSame('/releases/1.0.0', $this->releases->activeRelease());
+        self::assertNull($this->releases->findRelease('2.0.0'));
         self::assertFalse($this->gate->isActive());
         self::assertNull($this->journal->current());
     }
@@ -458,6 +459,12 @@ final class UpdaterCoordinatorTest extends TestCase
         self::assertTrue($this->gate->isActive());
         self::assertSame(UpdaterJournalEntry::PHASE_RECOVERY_FAILED, $this->journal->current()->phase());
         self::assertSame('/releases/2.0.0', $this->releases->activeRelease());
+
+        $this->backups->failRestore = false;
+        self::assertTrue($this->coordinator()->recover());
+        self::assertFalse($this->gate->isActive());
+        self::assertNull($this->releases->findRelease('2.0.0'));
+        self::assertNull($this->journal->current());
     }
 }
 
