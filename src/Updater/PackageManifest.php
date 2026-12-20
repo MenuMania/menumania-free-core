@@ -138,6 +138,18 @@ final class PackageManifest
             $files[] = ['path' => $path, 'size' => $file['size'], 'sha256' => $file['sha256']];
         }
 
+        foreach ($files as $file) {
+            $segments = explode('/', $file['path']);
+            array_pop($segments);
+            $parent = '';
+            foreach ($segments as $segment) {
+                $parent = $parent === '' ? $segment : $parent . '/' . $segment;
+                if (isset($seen[strtolower($parent)])) {
+                    throw new UpdaterException('A manifest file path conflicts with a parent directory path.');
+                }
+            }
+        }
+
         $data['files'] = $files;
         $migrationPlan = $schemaVersion === 2 ? self::parseMigrationPlan($data['data_schema']) : null;
         return new self($data, $files, $schemaVersion, $migrationPlan);
