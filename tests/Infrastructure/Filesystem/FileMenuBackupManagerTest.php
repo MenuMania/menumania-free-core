@@ -1,0 +1,266 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MenuMania\FreeCore\Tests\Infrastructure\Filesystem;
+
+use MenuMania\FreeCore\Contract\IdGenerator;
+use MenuMania\FreeCore\Contract\MenuRepository;
+use MenuMania\FreeCore\Domain\Category;
+use MenuMania\FreeCore\Domain\Menu;
+use MenuMania\FreeCore\Domain\MenuItem;
+use MenuMania\FreeCore\Infrastructure\Filesystem\FileMenuBackupException;
+use MenuMania\FreeCore\Infrastructure\Filesystem\FileMenuBackupManager;
+use PHPUnit\Framework\TestCase;
+
+final class FileMenuBackupManagerTest extends TestCase
+{
+    private string $directory;
+    private InMemoryBackupMenuRepository $repository;
+    private SequenceBackupIdGenerator $ids;
+    private FileMenuBackupManager $backups;
+
+    protected function setUp(): void
+    {
+        $temporary = tempnam(sys_get_temp_dir(), 'menumania-backup-');
+        if ($temporary === false) {
+            self::fail('Unable to allocate a temporary test path.');
+        }
+        unlink($temporary);
+        if (!mkdir($temporary, 0700)) {
+            self::fail('Unable to create the temporary backup directory.');
+        }
+
+        $this->directory = $temporary;
+        $this->repository = new InMemoryBackupMenuRepository();
+        $this->ids = new SequenceBackupIdGenerator();
+        $this->backups = new FileMenuBackupManager($this->repository, $this->ids, $this->directory);
+    }
+
+    protected function tearDown(): void
+    {
+        foreach (glob($this->directory . DIRECTORY_SEPARATOR . '*') ?: [] as $path) {
+            if (is_file($path) || is_link($path)) {
+                unlink($path);
+            }
+        }
+        foreach (glob($this->directory . DIRECTORY_SEPARATOR . '.*') ?: [] as $path) {
+            if (is_file($path) || is_link($path)) {
+                unlink($path);
+            }
+        }
+        rmdir($this->directory);
+    }
+
+    public function testCreatesVerifiableBackupAndPreservesCompleteAggregate(): void
+    {
+        $menu = $this->sampleMenu();
+        $this->repository->save($menu);
+
+        $backupId = $this->backups->createBackup($menu->id());
+        $path = $this->backupPath($backupId);
+        self::assertFileExists($path);
+        self::assertSame(0600, fileperms($path) & 0777);
+
+        $info = $this->backups->inspect($backupId);
+        self::assertSame($backupId, $info->backupId());
+        self::assertSame($menu->id(), $info->menuId());
+        self::assertSame(64, strlen($info->checksum()));
+        self::assertMatchesRegularExpression('/^\d{4}-\d{2}-\d{2}T/', $info->createdAt());
+
+        $document = json_decode((string) file_get_contents($path), true, 512, JSON_THROW_ON_ERROR);
+        self::assertSame(1, $document['format_version']);
+        self::assertSame($backupId, $document['backup_id']);
+        self::assertSame($menu->id(), $document['menu']['id']);
+        self::assertSame($info->checksum(), $document['checksum']);
+    }
+
+    public function testRestoreReplacesExistingMenuWithExactBackupAggregate(): void
+    {
+        $original = $this->sampleMenu();
+        $this->repository->save($original);
+        $backupId = $this->backups->createBackup($original->id());
+
+        $this->repository->save(new Menu('menu/opaque:1', 'Changed'));
+        $this->backups->restore($backupId);
+
+        self::assertEquals($original, $this->repository->findById($original->id()));
+    }
+
+    public function testRestoreCanRecreateMissingMenu(): void
+    {
+        $original = $this->sampleMenu();
+        $this->repository->save($original);
+        $backupId = $this->backups->createBackup($original->id());
+        $this->repository->remove($original->id());
+
+        $this->backups->restore($backupId);
+
+        self::assertEquals($original, $this->repository->findById($original->id()));
+    }
+
+    public function testRejectsBackupForMissingMenu(): void
+    {
+        $this->expectException(FileMenuBackupException::class);
+        $this->backups->createBackup('missing-menu');
+    }
+
+    public function testRejectsCorruptJson(): void
+    {
+        $this->repository->save($this->sampleMenu());
+        $backupId = $this->backups->createBackup('menu/opaque:1');
+        file_put_contents($this->backupPath($backupId), '{"broken":');
+
+        $this->expectException(FileMenuBackupException::class);
+        $this->backups->inspect($backupId);
+    }
+
+    public function testRejectsUnknownFormatVersion(): void
+    {
+        $this->repository->save($this->sampleMenu());
+        $backupId = $this->backups->createBackup('menu/opaque:1');
+        $document = $this->readDocument($backupId);
+        $document['format_version'] = 2;
+        file_put_contents($this->backupPath($backupId), json_encode($document, JSON_THROW_ON_ERROR));
+
+        $this->expectException(FileMenuBackupException::class);
+        $this->backups->inspect($backupId);
+    }
+
+    public function testRejectsChecksumMismatchAndDoesNotMutateRepository(): void
+    {
+        $original = $this->sampleMenu();
+        $this->repository->save($original);
+        $backupId = $this->backups->createBackup($original->id());
+        $changed = $original->withTitle('Tampered title');
+        $document = $this->readDocument($backupId);
+        $document['menu']['title'] = $changed->title();
+        file_put_contents($this->backupPath($backupId), json_encode($document, JSON_THROW_ON_ERROR));
+
+        $current = new Menu($original->id(), 'Current live menu');
+        $this->repository->save($current);
+
+        try {
+            $this->backups->restore($backupId);
+            self::fail('A checksum mismatch must prevent restore.');
+        } catch (FileMenuBackupException $exception) {
+            self::assertSame('The backup checksum does not match.', $exception->getMessage());
+        }
+
+        self::assertEquals($current, $this->repository->findById($original->id()));
+    }
+
+    public function testRejectsMismatchedBackupIdentifier(): void
+    {
+        $this->repository->save($this->sampleMenu());
+        $backupId = $this->backups->createBackup('menu/opaque:1');
+        $document = $this->readDocument($backupId);
+        $document['backup_id'] = 'another-id';
+        file_put_contents($this->backupPath($backupId), json_encode($document, JSON_THROW_ON_ERROR));
+
+        $this->expectException(FileMenuBackupException::class);
+        $this->backups->inspect($backupId);
+    }
+
+    public function testDoesNotOverwriteAnExistingBackupIdentifier(): void
+    {
+        $this->repository->save($this->sampleMenu());
+        $firstId = $this->backups->createBackup('menu/opaque:1');
+        $before = file_get_contents($this->backupPath($firstId));
+
+        try {
+            $this->backups->createBackup('menu/opaque:1');
+            self::fail('Duplicate backup identifiers must be rejected.');
+        } catch (FileMenuBackupException $exception) {
+            self::assertSame('A backup with this identifier already exists.', $exception->getMessage());
+        }
+
+        self::assertSame($before, file_get_contents($this->backupPath($firstId)));
+    }
+
+    public function testUsesHashedOpaqueBackupFileName(): void
+    {
+        $this->repository->save($this->sampleMenu());
+        $backupId = $this->backups->createBackup('menu/opaque:1');
+
+        self::assertFileExists($this->directory . DIRECTORY_SEPARATOR . hash('sha256', $backupId) . '.json');
+        self::assertFileExists($this->directory . DIRECTORY_SEPARATOR . hash('sha256', $backupId) . '.lock');
+    }
+
+    public function testRejectsSymbolicLinkBackupFile(): void
+    {
+        $this->repository->save($this->sampleMenu());
+        $backupId = $this->backups->createBackup('menu/opaque:1');
+        $outside = tempnam(sys_get_temp_dir(), 'menumania-backup-outside-');
+        if ($outside === false) {
+            self::fail('Unable to create outside test file.');
+        }
+        file_put_contents($outside, '{}');
+        $path = $this->backupPath($backupId);
+        unlink($path);
+        if (!symlink($outside, $path)) {
+            unlink($outside);
+            self::markTestSkipped('Symbolic links are not available in this environment.');
+        }
+
+        try {
+            $this->expectException(FileMenuBackupException::class);
+            $this->backups->inspect($backupId);
+        } finally {
+            unlink($path);
+            unlink($outside);
+        }
+    }
+
+    private function sampleMenu(): Menu
+    {
+        $categoryOne = new Category('category/one', 'menu/opaque:1', 'نوشیدنی', 2, false);
+        $categoryTwo = new Category('category-two', 'menu/opaque:1', 'غذا', 0, true);
+        $tea = new MenuItem('item-one', 'category/one', 'چای', 0, null, false, 4, 'opaque/media/ref', true);
+        $food = new MenuItem('item-two', 'category-two', 'غذا', 125000, 'توضیح', true, 0, null, false);
+
+        return new Menu('menu/opaque:1', 'کافه نمونه', false, [$categoryOne, $categoryTwo], [$tea, $food]);
+    }
+
+    /** @return array<string, mixed> */
+    private function readDocument(string $backupId): array
+    {
+        return json_decode((string) file_get_contents($this->backupPath($backupId)), true, 512, JSON_THROW_ON_ERROR);
+    }
+
+    private function backupPath(string $backupId): string
+    {
+        return $this->directory . DIRECTORY_SEPARATOR . hash('sha256', $backupId) . '.json';
+    }
+}
+
+final class InMemoryBackupMenuRepository implements MenuRepository
+{
+    /** @var array<string, Menu> */
+    private array $menus = [];
+
+    public function findById(string $menuId): ?Menu
+    {
+        return $this->menus[$menuId] ?? null;
+    }
+
+    public function save(Menu $menu): void
+    {
+        $this->menus[$menu->id()] = $menu;
+    }
+
+    public function remove(string $menuId): void
+    {
+        unset($this->menus[$menuId]);
+    }
+}
+
+final class SequenceBackupIdGenerator implements IdGenerator
+{
+    private int $next = 1;
+
+    public function generate(): string
+    {
+        return 'backup/opaque:' . $this->next++;
+    }
+}
