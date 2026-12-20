@@ -376,7 +376,7 @@ final class FileMenuRepository implements MenuRepository, MediaRetentionReposito
 
         try {
             $opened = fstat($stream);
-            $stat = @lstat($path);
+            $stat = $this->lstatPath($path);
             if (
                 $opened === false || $stat === false
                 || (($opened['mode'] & 0170000) !== 0100000)
@@ -421,15 +421,15 @@ final class FileMenuRepository implements MenuRepository, MediaRetentionReposito
         }
     }
 
-    /**
-     * @param array{schema_version: int, entries: array<string, array{reference: string, retired_at: int|null}>} $state
-     */
     /** @return array<string, int>|false */
     private function lstatPath(string $path)
     {
         return @lstat($path);
     }
 
+    /**
+     * @param array{schema_version: int, entries: array<string, array{reference: string, retired_at: int|null}>} $state
+     */
     private function writeMediaRetentionState(array $state): void
     {
         $path = $this->directoryPath('media-retention.state');
