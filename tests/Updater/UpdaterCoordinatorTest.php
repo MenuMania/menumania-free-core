@@ -139,6 +139,7 @@ final class UpdaterCoordinatorTest extends TestCase
             new MigrationStep('menu-1-2', 'menu', 1, 2, 1024),
             $this->versions
         );
+        $migration->gate = $this->gate;
 
         $result = $this->coordinator()->update(
             '/local/package.zip',
@@ -151,6 +152,7 @@ final class UpdaterCoordinatorTest extends TestCase
         self::assertSame(['menu' => 2], $this->versions->versions);
         self::assertSame(1, $this->backups->createCount);
         self::assertSame(2, $migration->preflightCount);
+        self::assertSame([false, true], $migration->preflightGateStates);
         self::assertSame(1, $migration->applyCount);
         self::assertSame(1, $migration->verifyCount);
         self::assertFalse($this->gate->isActive());
@@ -166,6 +168,7 @@ final class UpdaterCoordinatorTest extends TestCase
             false,
             2
         );
+        $migration->gate = $this->gate;
 
         try {
             $this->coordinator()->update(
@@ -180,6 +183,7 @@ final class UpdaterCoordinatorTest extends TestCase
         }
 
         self::assertSame(2, $migration->preflightCount);
+        self::assertSame([false, true], $migration->preflightGateStates);
         self::assertSame(0, $this->backups->createCount);
         self::assertSame(0, $migration->applyCount);
         self::assertSame(['menu' => 1], $this->versions->versions);
@@ -644,6 +648,9 @@ final class FakeMigrationForUpdater implements Migration
     private bool $failAfterApply;
     private ?int $failPreflightAt;
     public int $preflightCount = 0;
+    /** @var bool[] */
+    public array $preflightGateStates = [];
+    public ?FakeMaintenanceGateForUpdater $gate = null;
     public int $applyCount = 0;
     public int $verifyCount = 0;
 
@@ -667,6 +674,9 @@ final class FakeMigrationForUpdater implements Migration
     public function preflight(): void
     {
         $this->preflightCount++;
+        if ($this->gate !== null) {
+            $this->preflightGateStates[] = $this->gate->isActive();
+        }
         if ($this->failPreflightAt === $this->preflightCount) {
             throw new UpdaterException('Simulated migration preflight failure.');
         }
