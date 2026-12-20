@@ -207,7 +207,7 @@ Updater عمومی به DB یا filesystem خاص وابسته نمی‌شود. 
 - `FileMaintenanceGate` یک marker محدود JSON در control directory خصوصی می‌نویسد؛ marker شامل schema version، operation ID و زمان UTC/offset-aware شروع maintenance است و secret یا دادهٔ کاربر ندارد. ورود مجدد با همان operation ID idempotent است تا recovery پس از crash بتواند gate موجود را claim کند؛ operation دیگر رد می‌شود.
 - ایجاد marker با `fopen(..., 'x+b')` انجام می‌شود تا marker موجود overwrite نشود؛ mode فایل 0600 است. marker خراب، symlink، نوع/permission ناامن یا schema ناشناخته fail-closed است.
 - فقط همان operation ID می‌تواند marker را پاک کند؛ marker stale یا خراب خودکار پاک نمی‌شود. پس از crash، میزبان باید ابتدا recovery را انجام دهد و سپس gate را با کنترل عملیاتی باز کند.
-- این adapter فقط state marker را ثبت و گزارش می‌کند؛ خودش درخواست HTTP یا writeهای application را متوقف نمی‌کند. Host request/middleware layer باید `isActive()` را بررسی کند و در حالت maintenance، writeهای guest/merchant و processهای ناسازگار را رد کند.
+- `FileMaintenanceGate` علاوه بر marker به `WriteQuiescenceController` میزبان نیاز دارد: `blockAndDrain()` باید writeهای جدید را متوقف و writeهای در حال اجرا را drain کند؛ `resume()` فقط پس از تکمیل update/recovery فراخوانی می‌شود. Host request/middleware layer نیز باید `isActive()` را برای هر write بررسی کند. marker تا پس از resume باقی می‌ماند تا در فاصلهٔ بازگشت barrier و حذف marker، write جدیدی عبور نکند. هیچ adapter اختصاصی HTTP/framework در Core فرض نشده است.
 - `enter` و `leave` باید زیر global `UpdaterLock` اجرا شوند. این marker به‌تنهایی journal یا recovery transaction نیست.
 
 
@@ -241,7 +241,7 @@ Updater عمومی به DB یا filesystem خاص وابسته نمی‌شود. 
 
 - `MigrationBackupProvider` باید `verifyRestored()` را واقعاً اجرا کند؛ صرفاً موفقیت `restore()` کافی نیست.
 - `DataSchemaVersionProvider` و `ReleaseHealthChecker` host implementations هستند؛ Core هیچ DB یا health endpoint خاصی را فرض نمی‌کند.
-- `MaintenanceGate` فقط marker را ثبت می‌کند؛ host HTTP/application request layer باید آن را برای تمام writeها enforce کند.
+- `MaintenanceGate` با `WriteQuiescenceController` باید writeهای جدید را block و in-flight writeها را drain کند؛ host HTTP/application request layer باید marker را برای تمام writeها enforce کند.
 - تمام writerهای داده و release باید از همان advisory `UpdaterLock` استفاده کنند.
 - اگر migration/recovery شکست بخورد، coordinator به‌جای بازکردن maintenance، journal را حفظ و fail-closed می‌کند.
 - این coordinator orchestration contractها را به هم متصل می‌کند؛ adapter واقعی DB، data schema، backup، health check و host request enforcement هنوز باید در deployment profile پیاده و آزموده شوند.
