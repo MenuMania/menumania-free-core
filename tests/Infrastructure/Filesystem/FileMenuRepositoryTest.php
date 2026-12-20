@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MenuMania\FreeCore\Tests\Infrastructure\Filesystem;
 
+use MenuMania\FreeCore\Contract\MenuConcurrencyException;
 use MenuMania\FreeCore\Domain\Category;
 use MenuMania\FreeCore\Domain\Menu;
 use MenuMania\FreeCore\Domain\MenuItem;
@@ -52,7 +53,7 @@ final class FileMenuRepositoryTest extends TestCase
         $menu = new Menu('menu:one', 'کافه نمونه', false, [$first, $second], [$tea, $food]);
 
         $repository = new FileMenuRepository($this->directory);
-        $repository->save($menu);
+        $repository->save($menu, null);
 
         $loaded = $repository->findById('menu:one');
         self::assertInstanceOf(Menu::class, $loaded);
@@ -80,13 +81,14 @@ final class FileMenuRepositoryTest extends TestCase
     {
         $menu = new Menu('../menu/with:unsafe-id', 'Cafe');
         $repository = new FileMenuRepository($this->directory);
-        $repository->save($menu);
+        $repository->save($menu, null);
 
         $dataPath = $this->directory . DIRECTORY_SEPARATOR . hash('sha256', $menu->id()) . '.json';
         self::assertFileExists($dataPath);
         self::assertFileExists($this->directory . DIRECTORY_SEPARATOR . hash('sha256', $menu->id()) . '.lock');
         $document = json_decode((string) file_get_contents($dataPath), true, 512, JSON_THROW_ON_ERROR);
-        self::assertSame(1, $document['schema_version']);
+        self::assertSame(2, $document['schema_version']);
+        self::assertSame(1, $document['revision']);
         self::assertSame($menu->id(), $document['menu']['id']);
         self::assertSame(0600, fileperms($dataPath) & 0777);
     }
@@ -110,7 +112,7 @@ final class FileMenuRepositoryTest extends TestCase
     {
         $path = $this->dataPath('menu-1');
         file_put_contents($path, json_encode([
-            'schema_version' => 2,
+            'schema_version' => 3,
             'menu' => [],
         ], JSON_THROW_ON_ERROR));
 
@@ -121,7 +123,7 @@ final class FileMenuRepositoryTest extends TestCase
     public function testRejectsMismatchedStoredIdentifier(): void
     {
         $source = new Menu('source-menu', 'Cafe');
-        (new FileMenuRepository($this->directory))->save($source);
+        (new FileMenuRepository($this->directory))->save($source, null);
         copy($this->dataPath('source-menu'), $this->dataPath('different-menu'));
 
         $this->expectException(FileMenuRepositoryException::class);
@@ -135,10 +137,10 @@ final class FileMenuRepositoryTest extends TestCase
         $before = file_get_contents($path);
 
         try {
-            (new FileMenuRepository($this->directory))->save(new Menu('menu-1', 'Replacement'));
+            (new FileMenuRepository($this->directory))->save(new Menu('menu-1', 'Replacement'), null);
             self::fail('Corrupt existing data must not be overwritten.');
-        } catch (FileMenuRepositoryException $exception) {
-            self::assertSame('The stored menu data is invalid.', $exception->getMessage());
+        } catch (MenuConcurrencyException $exception) {
+            self::assertSame('The menu revision does not match the stored revision.', $exception->getMessage());
         }
 
         self::assertSame($before, file_get_contents($path));
@@ -148,12 +150,12 @@ final class FileMenuRepositoryTest extends TestCase
     {
         $repository = new FileMenuRepository($this->directory);
         $original = new Menu('menu-1', 'Original');
-        $repository->save($original);
+        $repository->save($original, null);
         $path = $this->dataPath('menu-1');
         $before = file_get_contents($path);
 
         try {
-            $repository->save(new Menu('menu-1', "\xB1"));
+            $repository->save(new Menu('menu-1', "\xB1"), $repository->findSnapshotById('menu-1')->revision());
             self::fail('Invalid UTF-8 must fail JSON encoding.');
         } catch (FileMenuRepositoryException $exception) {
             self::assertSame('The menu data could not be encoded.', $exception->getMessage());
@@ -189,7 +191,7 @@ final class FileMenuRepositoryTest extends TestCase
     public function testPerAggregateLockFileSupportsExclusiveLocking(): void
     {
         $repository = new FileMenuRepository($this->directory);
-        $repository->save(new Menu('menu-1', 'Cafe'));
+        $repository->save(new Menu('menu-1', 'Cafe'), null);
 
         $lockPath = $this->directory . DIRECTORY_SEPARATOR . hash('sha256', 'menu-1') . '.lock';
         self::assertSame(0600, fileperms($lockPath) & 0777);
