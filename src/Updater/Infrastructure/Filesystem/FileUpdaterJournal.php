@@ -70,7 +70,7 @@ final class FileUpdaterJournal implements UpdaterJournal
         foreach ($previousBackups as $index => $previousReference) {
             $nextReference = $nextBackups[$index] ?? null;
             if (
-                !$nextReference instanceof MigrationBackupReference
+                !($nextReference instanceof MigrationBackupReference)
                 || $nextReference->id() !== $previousReference->id()
                 || $nextReference->resource() !== $previousReference->resource()
                 || $nextReference->schemaVersion() !== $previousReference->schemaVersion()
