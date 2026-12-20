@@ -304,10 +304,7 @@ final class FileReleaseManager implements ReleaseManager
             }
             if (
                 $type !== 0100000
-                || $child['nlink'] !== 1
-                || self::hasModeBits($child['mode'], 0222)
-                || self::hasModeBits($child['mode'], 07000)
-                || (($child['mode'] & 0777) !== 0444)
+                || self::hasUnsafeReadOnlyFileMetadata($child)
             ) {
                 throw new UpdaterException('A versioned release file is not a private read-only regular file.');
             }
@@ -343,9 +340,7 @@ final class FileReleaseManager implements ReleaseManager
         error_clear_last();
         if (!@rename($source, $destination)) {
             $lastError = error_get_last();
-            $reason = is_array($lastError) && isset($lastError['message'])
-                ? $lastError['message']
-                : 'unknown filesystem error';
+            $reason = $lastError === null ? 'unknown filesystem error' : $lastError['message'];
             throw new UpdaterException('The staged release could not be promoted atomically: ' . $reason);
         }
         // Freeze only after rename: moving a read-only directory across parents
@@ -538,6 +533,17 @@ final class FileReleaseManager implements ReleaseManager
         return ['dev' => $stat['dev'], 'mode' => $stat['mode']];
     }
 
+
+    /**
+     * @param array<string, int> $stat
+     */
+    private static function hasUnsafeReadOnlyFileMetadata(array $stat): bool
+    {
+        return $stat['nlink'] !== 1
+            || self::hasModeBits($stat['mode'], 0222)
+            || self::hasModeBits($stat['mode'], 07000)
+            || (($stat['mode'] & 0777) !== 0444);
+    }
 
     private static function hasModeBits(int $mode, int $mask): bool
     {
