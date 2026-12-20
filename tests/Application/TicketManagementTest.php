@@ -9,6 +9,7 @@ use MenuMania\FreeCore\Application\TicketManagement;
 use MenuMania\FreeCore\Application\TicketNotFoundException;
 use MenuMania\FreeCore\Contract\IdGenerator;
 use MenuMania\FreeCore\Contract\TicketConcurrencyException;
+use MenuMania\FreeCore\Contract\TicketHistoryMutationException;
 use MenuMania\FreeCore\Contract\TicketRepository;
 use MenuMania\FreeCore\Contract\TicketRepositorySnapshot;
 use MenuMania\FreeCore\Domain\DomainValidationException;
@@ -200,12 +201,32 @@ final class InMemoryTicketRepository implements TicketRepository
             if ($expectedRevision === PHP_INT_MAX) {
                 throw new TicketConcurrencyException();
             }
+            if (!$this->preservesMessageHistory($current->ticket(), $ticket)) {
+                throw new TicketHistoryMutationException();
+            }
             $nextRevision = $expectedRevision + 1;
         }
 
         $this->tickets[$ticket->id()] = new TicketRepositorySnapshot($ticket, $nextRevision);
 
         return $nextRevision;
+    }
+
+    private function preservesMessageHistory(Ticket $current, Ticket $updated): bool
+    {
+        $previousMessages = $current->messages();
+        $updatedMessages = $updated->messages();
+        if (count($updatedMessages) < count($previousMessages)) {
+            return false;
+        }
+
+        foreach ($previousMessages as $index => $previous) {
+            if (!isset($updatedMessages[$index]) || $updatedMessages[$index] != $previous) {
+                return false;
+            }
+        }
+
+        return true;
     }
 }
 
