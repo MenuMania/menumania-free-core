@@ -161,8 +161,12 @@ final class UpdaterCoordinator
                         $step->id(),
                         $backupReferences
                     );
-                    $migrationMap[$step->id()]->apply();
-                    $migrationMap[$step->id()]->verify();
+                    $migration = $migrationMap[$step->id()] ?? null;
+                    if (!$migration instanceof Migration) {
+                        throw new UpdaterException('A signed migration step has no resolved implementation.');
+                    }
+                    $migration->apply();
+                    $migration->verify();
                 }
                 $this->dataSchemaVersions->verifyVersions($plan->targetVersions());
             }
@@ -338,12 +342,16 @@ final class UpdaterCoordinator
         }
 
         $sourceVersions = $plan->sourceVersions();
+        /** @var array<string, true> $resources */
         $resources = [];
         foreach ($plan->steps() as $step) {
             $resources[$step->resource()] = true;
         }
         $references = [];
-        foreach (array_keys($resources) as $resource) {
+        foreach ($resources as $resource => $_) {
+            if (!isset($sourceVersions[$resource])) {
+                throw new UpdaterException('A migration resource has no declared source schema version.');
+            }
             $backup = $this->backupProvider->create($resource, $sourceVersions[$resource]);
             if ($backup->resource() !== $resource || $backup->schemaVersion() !== $sourceVersions[$resource]) {
                 throw new UpdaterException('The backup provider returned a reference for the wrong resource or schema version.');
@@ -424,6 +432,9 @@ final class UpdaterCoordinator
         }
     }
 
+    /**
+     * @param MigrationBackupReference[]|null $backupReferences
+     */
     private function writePhase(
         string $phase,
         ?string $stepId = null,
