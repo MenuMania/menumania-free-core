@@ -72,7 +72,7 @@ final class UpdaterJournalEntry
         }
         $seen = [];
         foreach ($backupReferences as $reference) {
-            if (!$reference instanceof MigrationBackupReference) {
+            if (!($reference instanceof MigrationBackupReference)) {
                 throw new UpdaterException('An updater journal backup reference is invalid.');
             }
             if (isset($seen[$reference->id()])) {
