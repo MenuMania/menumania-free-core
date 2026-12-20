@@ -132,15 +132,8 @@ final class UpdaterCoordinator
                 $snapshot->close();
             }
 
-            $releasePath = $this->releaseManager->promoteStagingDirectory(
-                $stagingDirectory,
-                $manifest->targetVersion()
-            );
-            $stagingDirectory = null;
-            if ($this->releaseManager->findRelease($manifest->targetVersion()) !== $releasePath) {
-                throw new UpdaterException('The promoted release cannot be found at its signed target version.');
-            }
-
+            // Persist recovery intent before promotion. A process may stop at
+            // any instruction boundary, including immediately after rename.
             $operationId = 'update-' . bin2hex(random_bytes(16));
             $now = $this->clock->now();
             $this->journal->begin(new UpdaterJournalEntry(
@@ -151,6 +144,15 @@ final class UpdaterCoordinator
                 $now,
                 $now
             ));
+
+            $releasePath = $this->releaseManager->promoteStagingDirectory(
+                $stagingDirectory,
+                $manifest->targetVersion()
+            );
+            $stagingDirectory = null;
+            if ($this->releaseManager->findRelease($manifest->targetVersion()) !== $releasePath) {
+                throw new UpdaterException('The promoted release cannot be found at its signed target version.');
+            }
             $this->writePhase(UpdaterJournalEntry::PHASE_PREFLIGHTED);
 
             $this->maintenanceGate->enter($operationId);
@@ -223,6 +225,7 @@ final class UpdaterCoordinator
                             UpdaterJournalEntry::PHASE_PREFLIGHTED,
                             UpdaterJournalEntry::PHASE_BACKED_UP,
                         ], true)) {
+                            $this->discardInactiveTargetRelease($current);
                             $this->writePhase(UpdaterJournalEntry::PHASE_ABORTED);
                             $this->leaveGateIfOwned($operationId);
                             $this->journal->clear($operationId);
@@ -274,10 +277,20 @@ final class UpdaterCoordinator
                 UpdaterJournalEntry::PHASE_PREFLIGHTED,
                 UpdaterJournalEntry::PHASE_BACKED_UP,
             ], true)) {
-                $this->writePhase(UpdaterJournalEntry::PHASE_ABORTED);
-                $this->leaveGateIfOwned($entry->operationId());
-                $this->journal->clear($entry->operationId());
-                return true;
+                try {
+                    $this->discardInactiveTargetRelease($entry);
+                    $this->writePhase(UpdaterJournalEntry::PHASE_ABORTED);
+                    $this->leaveGateIfOwned($entry->operationId());
+                    $this->journal->clear($entry->operationId());
+                    return true;
+                } catch (Throwable $recoveryFailure) {
+                    $this->markRecoveryFailed($entry->operationId());
+                    throw new UpdaterException(
+                        'Interrupted update cleanup failed; maintenance remains active.',
+                        0,
+                        $recoveryFailure
+                    );
+                }
             }
 
             try {
@@ -378,6 +391,18 @@ final class UpdaterCoordinator
         return $references;
     }
 
+    /**
+     * Remove a target release promoted before any migration or activation.
+     * The journal's early phases prove that the target must not be active.
+     */
+    private function discardInactiveTargetRelease(UpdaterJournalEntry $entry): void
+    {
+        $this->releaseManager->discardInactiveRelease($entry->targetVersion());
+        if ($this->releaseManager->findRelease($entry->targetVersion()) !== null) {
+            throw new UpdaterException('The abandoned target release remains after cleanup.');
+        }
+    }
+
     private function rollback(UpdaterJournalEntry $entry): void
     {
         $operationId = $entry->operationId();
@@ -414,6 +439,7 @@ final class UpdaterCoordinator
             throw new UpdaterException('The active release pointer could not be restored to the previous release.');
         }
         $this->healthChecker->verify($previousRelease, $current->sourceVersion());
+        $this->discardInactiveTargetRelease($current);
 
         $this->writePhase(UpdaterJournalEntry::PHASE_ROLLED_BACK);
         $this->maintenanceGate->leave($operationId);

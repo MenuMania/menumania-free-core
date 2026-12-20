@@ -111,17 +111,17 @@ Migration معکوس خودکار فرض نمی‌شود. اگر تغییر وا
 1. گرفتن lock سراسری upgrade و جلوگیری از اجرای هم‌زمان Updater.
 2. بررسی وضعیت نصب، permissionها، قابلیت symlink/atomic rename، ext-sodium، کلید trust، نسخه‌ها و compatibility؛ preflight ظرفیت دیسک و فضای peak را host adapterها بررسی می‌کنند. Core estimator عمومی دیسک ندارد و خطای staging/backup باید پیش از هر migration داده باعث توقف امن شود.
 3. اعتبارسنجی کامل signature، manifest، archive و تمام hashها.
-4. آماده‌سازی release جدید در staging و preflight تمام migrationها بدون mutation.
-5. فعال‌کردن maintenance/quiescence gate میزبان برای جلوگیری از writeهای هم‌زمان و processهای ناسازگار. اگر میزبان نتواند توقف/قفل نوشتن و وضعیت quiescent را تضمین کند، ارتقا متوقف می‌شود.
-6. پس از drain شدن writeها، نسخهٔ schema مبدأ دوباره بررسی و preflight تمام migrationها در وضعیت quiescent تکرار می‌شود تا نتیجهٔ preflight اولیه با writeهای بین آن و gate کهنه نشده باشد.
-7. گرفتن backup از همهٔ resourceهای تحت تأثیر؛ بررسی checksum، metadata و قابلیت restore مطابق adapter. backup باید بیرون release tree و در فضای امن باشد.
-8. ثبت journal پایدار و قابل‌بازیابی شامل مرحله، نسخه‌ها، migration جاری، backup referenceها و نتیجهٔ verification؛ بدون secret یا محتوای حساس.
+4. آماده‌سازی release جدید در staging خصوصی و preflight تمام migrationها بدون mutation.
+5. **پیش از promote کردن staging**، journal پایدار با phase اولیه و source/target version ثبت می‌شود؛ سپس release به مسیر نسخه‌دار منتقل و محل نهایی آن verify می‌شود. اگر فرایند بین ثبت journal و ثبت phase بعدی قطع شود، recovery باید release هدف را فقط در صورت غیرفعال‌بودن به‌صورت امن حذف کند. این ترتیب پنجرهٔ crash پس از promotion و پیش از journal را می‌بندد.
+6. فعال‌کردن maintenance/quiescence gate میزبان برای جلوگیری از writeهای هم‌زمان و processهای ناسازگار. اگر میزبان نتواند توقف/قفل نوشتن و وضعیت quiescent را تضمین کند، ارتقا متوقف می‌شود.
+7. پس از drain شدن writeها، نسخهٔ schema مبدأ دوباره بررسی و preflight تمام migrationها در وضعیت quiescent تکرار می‌شود تا نتیجهٔ preflight اولیه با writeهای بین آن و gate کهنه نشده باشد.
+8. گرفتن backup از همهٔ resourceهای تحت تأثیر؛ بررسی checksum، metadata و قابلیت restore مطابق adapter. backup باید بیرون release tree و در فضای امن باشد؛ referenceهای تأییدشده در journal ثبت می‌شوند.
 9. اجرای migrationهای تأییدشده به ترتیب، با ثبت نتیجهٔ هر مرحله و verification پس از هر migration.
-10. تأیید نسخه و سلامت داده، سپس آماده‌سازی نهایی release و atomic switch pointer به نسخهٔ جدید.
+10. تأیید نسخه و سلامت داده، سپس atomic switch pointer به نسخهٔ جدید.
 11. اجرای health verification محدود و تعریف‌شده در محیط maintenance.
 12. اگر همه‌چیز موفق بود، ثبت نسخهٔ فعال/داده، commit کردن journal و سپس آزادکردن maintenance gate و lock.
-13. در شکست پیش از switch، release فعال ثابت می‌ماند و هر mutation داده با restore backup جبران می‌شود.
-14. در شکست پس از switch، maintenance gate حفظ می‌شود؛ pointer به release قبلی برمی‌گردد و داده به backup سازگار با release قبلی بازگردانده و verify می‌شود. فقط پس از اثبات سازگاری، gate آزاد می‌شود.
+13. در شکست پیش از شروع migration، release هدفِ غیرفعال پاک‌سازی و journal بسته می‌شود؛ اگر پاک‌سازی قابل‌اثبات نباشد، maintenance و journal برای recovery بعدی حفظ می‌شوند.
+14. در شکست حین یا پس از migration، release فعال تا حد ممکن ثابت می‌ماند و هر mutation داده با restore backup جبران می‌شود؛ پس از switch نیز pointer به release قبلی برمی‌گردد و داده با backup سازگار restore و verify می‌شود. فقط پس از اثبات سازگاری، gate آزاد می‌شود.
 15. اگر recovery هم شکست بخورد، نصب در حالت maintenance/locked باقی می‌ماند و پیام خطای عملیاتی بدون افشای secret ثبت می‌کند؛ ادامهٔ سرویس با وضعیت ناسازگار مجاز نیست.
 
 Rollback pointer به‌تنهایی rollback داده محسوب نمی‌شود. Recovery و pointer switch باید به‌عنوان یک پروتکل هماهنگ مدل و آزموده شوند؛ این پروتکل تضمین تراکنش اتمیک بین چند resource مستقل نمی‌دهد، بلکه در شکست، fail-closed و recovery کنترل‌شده را الزام می‌کند.
@@ -134,6 +134,7 @@ Updater عمومی به DB یا filesystem خاص وابسته نمی‌شود. 
 - backup و verification/restore؛
 - اجرای migration و postcondition check؛
 - atomic pointer switch و مشاهدهٔ release فعال؛
+- پاک‌سازی امن release غیرفعال و اثبات این‌که release مورد حذف، active pointer نیست؛
 - health verification و journal durable.
 
 اگر adapter نتواند هر قابلیت ضروری را تضمین کند، profile برای آن نوع upgrade پشتیبانی‌شده محسوب نمی‌شود و Updater باید آن را رد کند. صرف وجود interface یا بازگشت true بدون verification واقعی کافی نیست.
