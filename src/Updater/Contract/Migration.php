@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace MenuMania\\FreeCore\\Updater\\Contract;
+namespace MenuMania\FreeCore\Updater\Contract;
 
-use MenuMania\\FreeCore\\Updater\\MigrationStep;
+use MenuMania\FreeCore\Updater\MigrationStep;
 
 /**
  * One host-implemented migration operation.
