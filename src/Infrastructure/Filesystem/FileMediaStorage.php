@@ -170,6 +170,10 @@ final class FileMediaStorage implements MediaStorage
                     $openedStat === false
                     || $pathStat === false
                     || (($openedStat['mode'] & 0170000) !== 0100000)
+                    || (($openedStat['mode'] & 0777) !== 0600)
+                    || (($pathStat['mode'] & 0777) !== 0600)
+                    || $openedStat['nlink'] !== 1
+                    || $pathStat['nlink'] !== 1
                     || $openedStat['ino'] !== $pathStat['ino']
                     || $openedStat['dev'] !== $pathStat['dev']
                     || $openedStat['size'] < 1
@@ -214,10 +218,17 @@ final class FileMediaStorage implements MediaStorage
             if (!file_exists($path) && !is_link($path)) {
                 return;
             }
-            if (is_link($path) || !is_file($path)) {
+            $pathStat = @lstat($path);
+            if (
+                $pathStat === false
+                || (($pathStat['mode'] & 0170000) !== 0100000)
+                || (($pathStat['mode'] & 0777) !== 0600)
+                || $pathStat['nlink'] !== 1
+                || is_link($path)
+            ) {
                 throw new FileMediaStorageException('The media object is unsafe or invalid.');
             }
-            if (!@unlink($path)) {
+            if (!@unlink($path))
                 throw new FileMediaStorageException('The media object could not be deleted.');
             }
         } finally {
