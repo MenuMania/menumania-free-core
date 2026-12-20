@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace MenuMania\\FreeCore\\Updater;
+namespace MenuMania\FreeCore\Updater;
 
 /**
  * A complete, ordered migration path from known resource versions to targets.
