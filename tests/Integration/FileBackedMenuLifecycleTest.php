@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace MenuMania\\FreeCore\\Tests\\Integration;
+namespace MenuMania\FreeCore\Tests\Integration;
 
-use MenuMania\\FreeCore\\Application\\MenuManagement;
-use MenuMania\\FreeCore\\Contract\\IdGenerator;
-use MenuMania\\FreeCore\\Domain\\Menu;
-use MenuMania\\FreeCore\\Infrastructure\\Filesystem\\FileMenuBackupManager;
-use MenuMania\\FreeCore\\Infrastructure\\Filesystem\\FileMenuRepository;
-use PHPUnit\\Framework\\TestCase;
+use MenuMania\FreeCore\Application\MenuManagement;
+use MenuMania\FreeCore\Contract\IdGenerator;
+use MenuMania\FreeCore\Domain\Menu;
+use MenuMania\FreeCore\Infrastructure\Filesystem\FileMenuBackupManager;
+use MenuMania\FreeCore\Infrastructure\Filesystem\FileMenuRepository;
+use PHPUnit\Framework\TestCase;
 
 final class FileBackedMenuLifecycleTest extends TestCase
 {
