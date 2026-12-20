@@ -74,6 +74,7 @@ final class FileReleaseManager implements ReleaseManager
             || $real === false
             || dirname($real) !== $this->stagingRoot
             || (($stat['mode'] & 0077) !== 0)
+            || (($stat['mode'] & 07000) !== 0)
             || (($stat['mode'] & 0700) !== 0700)
         ) {
             throw new UpdaterException('The created release staging directory is unsafe.');
@@ -106,6 +107,7 @@ final class FileReleaseManager implements ReleaseManager
             || (($stat['mode'] & 0170000) !== 0040000)
             || is_link($stagingDirectory)
             || (($stat['mode'] & 0022) !== 0)
+            || (($stat['mode'] & 07000) !== 0)
         ) {
             throw new UpdaterException('The staging cleanup path is not a private direct child of the staging root.');
         }
