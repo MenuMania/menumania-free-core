@@ -120,14 +120,16 @@ final class FileReleaseManager implements ReleaseManager
         }
     }
 
-    public function discardInactiveRelease(string $releasePath): void
+    public function discardInactiveRelease(string $releaseId): void
     {
+        self::assertReleaseId($releaseId);
         self::directoryStat($this->releaseRoot, false);
+        $releasePath = $this->releaseRoot . DIRECTORY_SEPARATOR . $releaseId;
         clearstatcache(true, $releasePath);
         $stat = @lstat($releasePath);
         if ($stat === false) {
             $entries = @scandir($this->releaseRoot);
-            if ($entries === false || in_array(basename($releasePath), $entries, true)) {
+            if ($entries === false || in_array($releaseId, $entries, true)) {
                 throw new UpdaterException('The inactive release cannot be inspected safely for cleanup.');
             }
             return;
@@ -143,12 +145,12 @@ final class FileReleaseManager implements ReleaseManager
         ) {
             throw new UpdaterException('The inactive release cleanup path is not a canonical direct child.');
         }
-        self::assertReleaseId(basename($real));
         if ($this->activeRelease() === $real) {
             throw new UpdaterException('The active release cannot be discarded.');
         }
 
-        self::assertReadOnlyTree($real);
+        // removePrivateTree accepts only private directories and regular,
+        // single-link files, and is retry-safe after an interrupted cleanup.
         self::removePrivateTree($real);
         if (!@rmdir($real)) {
             throw new UpdaterException('The inactive versioned release could not be removed.');
