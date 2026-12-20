@@ -30,8 +30,13 @@ function GuestImage({ item }: { item: GuestMenuItem }) {
     setLoading(false);
     try {
       const response = await fetch(item.imageUrl!, { method: "HEAD", mode: "cors" });
-      // Only a missing resource is definitive; 405/429 and server errors may recover.
-      if (response.status === 404 || response.status === 410) {
+      // Retry method/rate-limit/server failures; other client errors are permanent.
+      const transientStatus = response.status === 405
+        || response.status === 408
+        || response.status === 425
+        || response.status === 429
+        || response.status >= 500;
+      if (!transientStatus) {
         setRetrying(false);
         setFailed(true);
         return;
