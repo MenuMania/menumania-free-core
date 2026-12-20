@@ -7,9 +7,10 @@ namespace MenuMania\FreeCore\Updater\Contract;
 /**
  * Durable maintenance signal for the host application.
  *
- * The host request layer must consult isActive() and reject guest/merchant
- * writes while maintenance is active. The updater lock must be held while
- * entering or leaving the gate.
+ * enter() must block new writes and drain all in-flight writes before it
+ * returns. The host request layer must consult isActive() on every write.
+ * leave() may resume writes only after the update/recovery is fully verified.
+ * The updater lock must be held while entering or leaving the gate.
  */
 interface MaintenanceGate
 {
