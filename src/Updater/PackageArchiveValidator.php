@@ -121,8 +121,18 @@ final class PackageArchiveValidator
             if ($prefix === '') {
                 throw new UpdaterException('The host archive path allowlist cannot include the root.');
             }
-            foreach (explode('/', $prefix) as $segment) {
-                if ($segment === '' || $segment === '.' || $segment === '..') {
+            $segments = explode('/', $prefix);
+            if (count($segments) > 32) {
+                throw new UpdaterException('The host archive path allowlist exceeds the maximum directory depth.');
+            }
+            foreach ($segments as $segment) {
+                if (
+                    $segment === ''
+                    || $segment === '.'
+                    || $segment === '..'
+                    || substr($segment, -1) === '.'
+                    || preg_match('/^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\\..*)?$/iD', $segment) === 1
+                ) {
                     throw new UpdaterException('The host archive path allowlist contains an unsafe prefix.');
                 }
             }
