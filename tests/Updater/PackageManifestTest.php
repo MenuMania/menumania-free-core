@@ -81,6 +81,26 @@ final class PackageManifestTest extends TestCase
         PackageManifest::fromJson($this->manifestJsonWithPath('app/unsafe name.php'));
     }
 
+
+    public function testRejectsWindowsReservedPathSegments(): void
+    {
+        $this->expectException(UpdaterException::class);
+        PackageManifest::fromJson($this->manifestJsonWithPath('app/CON.txt'));
+    }
+
+    public function testRejectsTrailingDotPathSegments(): void
+    {
+        $this->expectException(UpdaterException::class);
+        PackageManifest::fromJson($this->manifestJsonWithPath('app/bootstrap.'));
+    }
+
+    public function testRejectsExcessivePathDepth(): void
+    {
+        $path = implode('/', array_merge(['app'], array_fill(0, 32, 'nested'), ['file.php']));
+        $this->expectException(UpdaterException::class);
+        PackageManifest::fromJson($this->manifestJsonWithPath($path));
+    }
+
     public function testRejectsUnsupportedSchemaVersion(): void
     {
         $manifest = json_decode($this->manifestJson(false), true, 512, JSON_THROW_ON_ERROR);
