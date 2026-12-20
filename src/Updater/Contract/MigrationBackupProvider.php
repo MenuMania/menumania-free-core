@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace MenuMania\\FreeCore\\Updater\\Contract;
+namespace MenuMania\FreeCore\Updater\Contract;
 
-use MenuMania\\FreeCore\\Updater\\MigrationBackupReference;
+use MenuMania\FreeCore\Updater\MigrationBackupReference;
 
 /**
  * Host adapter for a complete, independently verifiable resource backup.
