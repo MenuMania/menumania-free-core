@@ -65,6 +65,7 @@ final class FileMaintenanceGateTest extends TestCase
         $this->gate->enter('same-update');
         $this->gate->enter('same-update');
 
+        self::assertSame(2, $this->quiescence->blockCount);
         self::assertTrue($this->gate->isActive());
         $this->gate->leave('same-update');
         self::assertFalse($this->gate->isActive());
