@@ -96,6 +96,44 @@ final class FileReleaseManagerTest extends TestCase
     }
 
 
+
+    public function testDiscardsPrivateStagingTreeWithoutFollowingLinks(): void
+    {
+        $stage = $this->manager->createStagingDirectory('unused');
+        mkdir($stage . '/nested', 0700);
+        file_put_contents($stage . '/nested/file.txt', 'temporary');
+        chmod($stage . '/nested/file.txt', 0600);
+
+        $this->manager->discardStagingDirectory($stage);
+        self::assertDirectoryDoesNotExist($stage);
+    }
+
+    public function testStagingCleanupRejectsSymlinkAndPreservesTarget(): void
+    {
+        $stage = $this->manager->createStagingDirectory('unsafe');
+        $outside = $this->root . '/outside.txt';
+        file_put_contents($outside, 'keep');
+        if (!@symlink($outside, $stage . '/linked.txt')) {
+            self::markTestSkipped('Symlinks are not available in this test environment.');
+        }
+
+        try {
+            $this->manager->discardStagingDirectory($stage);
+            self::fail('A staging symlink must not be followed or removed.');
+        } catch (UpdaterException $exception) {
+            self::assertStringContainsString('link', $exception->getMessage());
+        }
+
+        self::assertFileExists($outside);
+        self::assertDirectoryExists($stage);
+    }
+
+    public function testDiscardingMissingStagingDirectoryIsIdempotent(): void
+    {
+        $this->manager->discardStagingDirectory($this->staging . '/already-gone');
+        self::assertDirectoryExists($this->staging);
+    }
+
     public function testFindsExistingVersionedReleaseAndReturnsNullForMissing(): void
     {
         $release = $this->release('1.0.0');
