@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace MenuMania\\FreeCore\\Tests\\Updater;
+namespace MenuMania\FreeCore\Tests\Updater;
 
-use MenuMania\\FreeCore\\Updater\\MigrationPlan;
-use MenuMania\\FreeCore\\Updater\\MigrationStep;
-use MenuMania\\FreeCore\\Updater\\UpdaterException;
-use PHPUnit\\Framework\\TestCase;
+use MenuMania\FreeCore\Updater\MigrationPlan;
+use MenuMania\FreeCore\Updater\MigrationStep;
+use MenuMania\FreeCore\Updater\UpdaterException;
+use PHPUnit\Framework\TestCase;
 
 final class MigrationPlanTest extends TestCase
 {
