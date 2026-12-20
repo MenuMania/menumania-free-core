@@ -437,7 +437,15 @@ final class FileTicketRepository implements TicketRepository
     private function openLock(string $ticketId)
     {
         $path = $this->directoryPath(hash('sha256', $ticketId) . '.lock');
-        if (is_link($path)) {
+        clearstatcache(true, $path);
+        $existingStat = @lstat($path);
+        if (
+            is_link($path)
+            || ($existingStat !== false && (
+                (($existingStat['mode'] & 0170000) !== 0100000)
+                || $existingStat['nlink'] !== 1
+            ))
+        ) {
             throw new FileTicketRepositoryException('The ticket lock file is unsafe.');
         }
 
@@ -445,22 +453,46 @@ final class FileTicketRepository implements TicketRepository
         if ($stream === false) {
             throw new FileTicketRepositoryException('The ticket lock file could not be opened.');
         }
-        if (!@chmod($path, 0600)) {
-            fclose($stream);
-            throw new FileTicketRepositoryException('The ticket lock file permissions could not be secured.');
-        }
-
+        // Verify link count and opened-path identity before chmod: chmod on
+        // a hard link would otherwise change the linked file's permissions.
         $openedStat = fstat($stream);
         $pathStat = @lstat($path);
         if (
             $openedStat === false
             || $pathStat === false
             || (($openedStat['mode'] & 0170000) !== 0100000)
+            || (($pathStat['mode'] & 0170000) !== 0100000)
             || $openedStat['ino'] !== $pathStat['ino']
             || $openedStat['dev'] !== $pathStat['dev']
+            || $openedStat['nlink'] !== 1
+            || $pathStat['nlink'] !== 1
         ) {
             fclose($stream);
             throw new FileTicketRepositoryException('The ticket lock file is unsafe.');
+        }
+
+        if (!@chmod($path, 0600)) {
+            fclose($stream);
+            throw new FileTicketRepositoryException('The ticket lock file permissions could not be secured.');
+        }
+        clearstatcache(true, $path);
+        $securedStat = fstat($stream);
+        $securedPathStat = @lstat($path);
+        if (
+            $securedStat === false
+            || $securedPathStat === false
+            || (($securedStat['mode'] & 0170000) !== 0100000)
+            || (($securedPathStat['mode'] & 0170000) !== 0100000)
+            || $securedStat['ino'] !== $openedStat['ino']
+            || $securedStat['dev'] !== $openedStat['dev']
+            || $securedPathStat['ino'] !== $openedStat['ino']
+            || $securedPathStat['dev'] !== $openedStat['dev']
+            || $securedStat['nlink'] !== 1
+            || $securedPathStat['nlink'] !== 1
+            || (($securedPathStat['mode'] & 0777) !== 0600)
+        ) {
+            fclose($stream);
+            throw new FileTicketRepositoryException('The ticket lock file changed while securing its permissions.');
         }
 
         return $stream;

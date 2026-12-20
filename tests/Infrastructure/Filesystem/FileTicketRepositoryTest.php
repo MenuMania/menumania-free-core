@@ -368,6 +368,35 @@ final class FileTicketRepositoryTest extends TestCase
         }
     }
 
+    public function testRejectsHardLinkedTicketLockBeforeChangingLinkedFilePermissions(): void
+    {
+        $repository = new FileTicketRepository($this->directory);
+        $ticket = $this->ticket('ticket-lock-hardlink');
+        $repository->save($ticket, null);
+        $lockPath = $this->lockPath($ticket->id());
+        chmod($lockPath, 0644);
+        $outside = tempnam(sys_get_temp_dir(), 'menumania-ticket-lock-hardlink-');
+        if ($outside === false) {
+            self::fail('Unable to allocate hard-link test path.');
+        }
+        unlink($outside);
+        if (!@link($lockPath, $outside)) {
+            self::markTestSkipped('Hard links are not available in this environment.');
+        }
+
+        try {
+            try {
+                $repository->findById($ticket->id());
+                self::fail('A hard-linked ticket lock must be rejected.');
+            } catch (FileTicketRepositoryException $exception) {
+                self::assertStringContainsString('lock file is unsafe', $exception->getMessage());
+            }
+            self::assertSame(0644, fileperms($outside) & 0777);
+        } finally {
+            unlink($outside);
+        }
+    }
+
     private function ticket(string $id = 'ticket-1'): Ticket
     {
         $createdAt = new DateTimeImmutable('2026-12-20T01:02:03.123456+00:00');

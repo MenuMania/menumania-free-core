@@ -195,7 +195,7 @@ ZIP reader به‌تنهایی release installer، pointer switch یا migration
 ## ۱۲. قفل سراسری فایل‌محور (برش فعلی)
 
 - قرارداد `UpdaterLock` عملیات `acquire()`، `release()` و `isHeld()` را تعریف می‌کند.
-- `FileUpdaterLock` فقط در دایرکتوری control از پیش provision شده با mode خصوصی کار می‌کند؛ lock file یک regular file با mode 0600 است و symlink/نوع نامعتبر رد می‌شود.
+- `FileUpdaterLock` فقط در دایرکتوری control از پیش provision شده با mode خصوصی کار می‌کند؛ lock file یک regular file با mode 0600 و `nlink=1` است و symlink/نوع نامعتبر رد می‌شود.
 - قفل با `flock(LOCK_EX | LOCK_NB)` گرفته می‌شود؛ اگر process دیگری lock را نگه داشته باشد، عملیات بدون انتظار fail می‌شود.
 - هویت inode فایل بازشده با مسیر روی دیسک تطبیق داده می‌شود؛ فایل lock پس از release حذف نمی‌شود، چون unlink کردن فایل flock می‌تواند processها را روی inodeهای متفاوت تقسیم کند.
 - handle تا `release()` یا پایان عمر object باز می‌ماند؛ `release()` در حالت آزاد idempotent است. همهٔ عملیات mutation updater باید همین lock identity را رعایت کنند.
@@ -232,10 +232,11 @@ ZIP reader به‌تنهایی release installer، pointer switch یا migration
 1. گرفتن global updater lock؛ اگر journal یا maintenance marker orphan وجود داشته باشد، update جدید متوقف می‌شود.
 2. اعتبارسنجی detached Ed25519 signature و manifest، حداقل PHP version، نسخهٔ release فعال و عدم وجود release مقصد.
 3. تطبیق دقیق data schema فعلی با source versionهای manifest v2؛ resolve کردن migration implementationها بر اساس step ID و تطبیق تمام metadata امضاشده؛ اجرای preflight بدون mutation.
-4. بازکردن package محلی به‌صورت immutable snapshot، تطبیق همهٔ entryها با manifest و host allowlist، استخراج مجدد با hash verification و promotion به release نسخه‌دار.
-5. ثبت journal؛ ورود به maintenance؛ ساخت و verify کردن backup کامل برای هر resource در حال تغییر.
-6. اجرای stepها به ترتیب امضاشده، ثبت step جاری در journal، verify هر step و verify نسخهٔ نهایی همهٔ resourceها.
-7. atomic pointer activation، بررسی pointer و اجرای health check میزبان؛ سپس ثبت completed، خروج از maintenance و پاک‌کردن journal.
+4. بازکردن package محلی به‌صورت immutable snapshot، تطبیق همهٔ entryها با manifest و host allowlist و استخراج مجدد با hash verification در staging خصوصی.
+5. ثبت journal با phase اولیه و source/target version **پیش از promotion**؛ سپس انتقال staging به release نسخه‌دار و verify کردن محل نهایی.
+6. ورود به maintenance/quiescence؛ ساخت و verify کردن backup کامل برای هر resource در حال تغییر.
+7. اجرای stepها به ترتیب امضاشده، ثبت step جاری در journal، verify هر step و verify نسخهٔ نهایی همهٔ resourceها.
+8. atomic pointer activation، بررسی pointer و اجرای health check میزبان؛ سپس ثبت completed، خروج از maintenance و پاک‌کردن journal.
 
 در failure پس از شروع migration، coordinator همهٔ backupها را verify/restore و دوباره verify می‌کند، data schema source را بررسی می‌کند، pointer را به release قبلی برمی‌گرداند و health check release قبلی را اجرا می‌کند. در recovery پس از crash، journal تعیین می‌کند عملیات بدون mutation abort شود یا rollback کامل اجرا شود. اگر recovery شکست بخورد، phase به `recovery_failed` می‌رود و maintenance marker باقی می‌ماند؛ update جدید تا recovery موفق متوقف است.
 

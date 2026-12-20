@@ -318,6 +318,40 @@ final class FileMenuRepositoryTest extends TestCase
         }
     }
 
+    public function testRejectsHardLinkedMenuLockBeforeChangingLinkedFilePermissions(): void
+    {
+        $repository = new FileMenuRepository($this->directory);
+        $menuId = 'menu-lock-hardlink';
+        $repository->save(new Menu($menuId, 'Cafe'), null);
+        $lockPath = $this->lockPath($menuId);
+        chmod($lockPath, 0644);
+        $outside = tempnam(sys_get_temp_dir(), 'menumania-menu-lock-hardlink-');
+        if ($outside === false) {
+            self::fail('Unable to allocate hard-link test path.');
+        }
+        unlink($outside);
+        if (!@link($lockPath, $outside)) {
+            self::markTestSkipped('Hard links are not available in this environment.');
+        }
+
+        try {
+            try {
+                $repository->findById($menuId);
+                self::fail('A hard-linked menu lock must be rejected.');
+            } catch (FileMenuRepositoryException $exception) {
+                self::assertStringContainsString('lock file is unsafe', $exception->getMessage());
+            }
+            self::assertSame(0644, fileperms($outside) & 0777);
+        } finally {
+            unlink($outside);
+        }
+    }
+
+    private function lockPath(string $menuId): string
+    {
+        return $this->directory . DIRECTORY_SEPARATOR . hash('sha256', $menuId) . '.lock';
+    }
+
     private function dataPath(string $menuId): string
     {
         return $this->directory . DIRECTORY_SEPARATOR . hash('sha256', $menuId) . '.json';

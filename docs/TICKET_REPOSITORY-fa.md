@@ -41,7 +41,7 @@ findById یک TicketRepositorySnapshot برمی‌گرداند که شامل Tic
 - پیام‌ها به همان ترتیب append در aggregate باقی می‌مانند؛ adapter در update بررسی می‌کند پیام‌های قبلی بدون تغییر و به همان ترتیب در ابتدای تاریخچه حفظ شده باشند. حذف یا ویرایش پیام با TicketHistoryMutationException رد می‌شود.
 - نوشتن در فایل موقت همان پوشه، با مجوز 0600، write کامل، flush و rename انجام می‌شود.
 - lock انحصاری در کل مقایسهٔ revision و جایگزینی نگه داشته می‌شود. rename اتمیک بودن visibility را فراهم می‌کند، نه تضمین durability در قطع برق.
-- symlink برای فایل داده و lock رد می‌شود و هنگام خواندن تطبیق inode/device فایل بازشده با مسیر بررسی می‌شود.
+- symlink برای فایل داده و lock رد می‌شود. فایل داده هنگام خواندن و فایل lock پیش از chmod از نظر regular-file identity، تطبیق inode/device و `nlink=1` بررسی می‌شوند؛ lock پس از chmod نیز باید mode دقیق `0600` و `nlink=1` داشته باشد.
 
 ## حریم خصوصی
 

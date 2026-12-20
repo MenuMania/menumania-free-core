@@ -281,6 +281,39 @@ final class FileMenuBackupManagerTest extends TestCase
         }
     }
 
+    public function testRejectsHardLinkedBackupLockBeforeChangingLinkedFilePermissions(): void
+    {
+        $this->repository->save($this->sampleMenu(), null);
+        $backupId = $this->backups->createBackup('menu/opaque:1');
+        $lockPath = $this->lockPath($backupId);
+        chmod($lockPath, 0644);
+        $outside = tempnam(sys_get_temp_dir(), 'menumania-backup-lock-hardlink-');
+        if ($outside === false) {
+            self::fail('Unable to allocate hard-link test path.');
+        }
+        unlink($outside);
+        if (!@link($lockPath, $outside)) {
+            self::markTestSkipped('Hard links are not available in this environment.');
+        }
+
+        try {
+            try {
+                $this->backups->inspect($backupId);
+                self::fail('A hard-linked backup lock must be rejected.');
+            } catch (FileMenuBackupException $exception) {
+                self::assertStringContainsString('lock file is unsafe', $exception->getMessage());
+            }
+            self::assertSame(0644, fileperms($outside) & 0777);
+        } finally {
+            unlink($outside);
+        }
+    }
+
+    private function lockPath(string $backupId): string
+    {
+        return $this->directory . DIRECTORY_SEPARATOR . hash('sha256', $backupId) . '.lock';
+    }
+
     private function sampleMenu(): Menu
     {
         $categoryOne = new Category('category/one', 'menu/opaque:1', 'نوشیدنی', 2, false);

@@ -253,6 +253,33 @@ final class FileMediaStorageTest extends TestCase
         }
     }
 
+    public function testRejectsHardLinkedMediaLockBeforeChangingLinkedFilePermissions(): void
+    {
+        $reference = $this->storage->store($this->png(), 'image/png');
+        $lockPath = $this->lockPath($reference);
+        chmod($lockPath, 0644);
+        $outside = tempnam(sys_get_temp_dir(), 'menumania-media-lock-hardlink-');
+        if ($outside === false) {
+            self::fail('Unable to allocate hard-link test path.');
+        }
+        unlink($outside);
+        if (!@link($lockPath, $outside)) {
+            self::markTestSkipped('Hard links are not available in this environment.');
+        }
+
+        try {
+            try {
+                $this->storage->retrieve($reference);
+                self::fail('A hard-linked media lock must be rejected.');
+            } catch (FileMediaStorageException $exception) {
+                self::assertStringContainsString('lock file is unsafe', $exception->getMessage());
+            }
+            self::assertSame(0644, fileperms($outside) & 0777);
+        } finally {
+            unlink($outside);
+        }
+    }
+
     public function testDeleteRejectsMediaWithPermissivePermissions(): void
     {
         $reference = $this->storage->store($this->png(), 'image/png');

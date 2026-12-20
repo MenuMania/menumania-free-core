@@ -20,7 +20,7 @@ $backupManager = new \MenuMania\FreeCore\Infrastructure\Filesystem\FileMenuBacku
 );
 \`\`\`
 
-فایل backup و lock با مجوز \`0600\` ایجاد می‌شوند. هنگام خواندن backup، نوع regular، مجوز دقیق \`0600\` و link count برابر ۱ بررسی می‌شود؛ فایل با مجوز بازتر یا hardlink اضافی رد می‌شود. مجوز و حفاظت خود پوشه همچنان مسئولیت میزبان است. این adapter مسیر را در خطاهای عمومی افشا نمی‌کند و پوشه را خودکار ایجاد نمی‌کند.
+فایل backup و lock با مجوز \`0600\` ایجاد می‌شوند. هنگام خواندن backup، regular-file identity، مجوز دقیق \`0600\` و link count برابر ۱ بررسی می‌شود؛ فایل lock نیز پیش از chmod از نظر inode/device و nlink=1 و پس از chmod از نظر mode دقیق 0600 و nlink=1 بررسی می‌شود. hardlink اضافی fail-closed رد می‌شود. مجوز و حفاظت خود پوشه همچنان مسئولیت میزبان است. این adapter مسیر را در خطاهای عمومی افشا نمی‌کند و پوشه را خودکار ایجاد نمی‌کند.
 
 ## ایجاد backup
 
