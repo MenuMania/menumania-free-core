@@ -16,6 +16,9 @@ interface ReleaseManager
     /** Create a new private staging directory and return its canonical path. */
     public function createStagingDirectory(string $releaseId): string;
 
+    /** Remove an unused private staging directory without following links. */
+    public function discardStagingDirectory(string $stagingDirectory): void;
+
     /**
      * Move a completed staging directory into its immutable versioned location.
      * The destination must not already exist.
