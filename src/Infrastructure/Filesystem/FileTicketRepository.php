@@ -208,6 +208,9 @@ final class FileTicketRepository implements TicketRepository
                 || $currentPathStat === false
                 || (($openedStat['mode'] & 0170000) !== 0100000)
                 || (($openedStat['mode'] & 0777) !== 0600)
+                || (($currentPathStat['mode'] & 0777) !== 0600)
+                || $openedStat['nlink'] !== 1
+                || $currentPathStat['nlink'] !== 1
                 || $openedStat['ino'] !== $currentPathStat['ino']
                 || $openedStat['dev'] !== $currentPathStat['dev']
                 || $openedStat['ino'] !== $pathStat['ino']
