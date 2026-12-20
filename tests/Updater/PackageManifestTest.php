@@ -82,6 +82,20 @@ final class PackageManifestTest extends TestCase
     }
 
 
+
+    public function testRejectsFilePathThatConflictsWithAnotherFilesParentDirectory(): void
+    {
+        $manifest = json_decode($this->manifestJson(false), true, 512, JSON_THROW_ON_ERROR);
+        $manifest['files'][] = [
+            'path' => 'app/bootstrap.php/child.php',
+            'size' => 1,
+            'sha256' => hash('sha256', 'x'),
+        ];
+
+        $this->expectException(UpdaterException::class);
+        PackageManifest::fromJson(json_encode($manifest, JSON_THROW_ON_ERROR));
+    }
+
     public function testRejectsWindowsReservedPathSegments(): void
     {
         $this->expectException(UpdaterException::class);
