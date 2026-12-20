@@ -231,7 +231,6 @@ final class FileMediaStorage implements MediaStorage
             if (!@unlink($path)) {
                 throw new FileMediaStorageException('The media object could not be deleted.');
             }
-            }
         } finally {
             flock($lock, LOCK_UN);
             fclose($lock);
