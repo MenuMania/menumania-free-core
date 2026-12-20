@@ -87,6 +87,10 @@ Migration معکوس خودکار فرض نمی‌شود. اگر تغییر وا
 - `PackageArchiveEntry` مدل metadata یک entry را با path محدود، نوع entry، اندازه و SHA-256 تعریف می‌کند.
 - `PackageArchiveValidator` فهرست entryهای بررسی‌شده را با فایل‌های manifest امضاشده مقایسه می‌کند؛ فایل اضافه/مفقود، اندازه یا hash متفاوت، مسیر خارج از allowlist میزبان، collision بدون حساسیت به بزرگی حروف، directory غیرمنتظره، symlink، hardlink و special entry رد می‌شوند.
 - allowlist فقط از تنظیمات میزبان به validator داده می‌شود و manifest قادر به گسترش آن نیست.
+
+- قراردادهای `PackageArchiveReader` و `PackageArchiveSnapshot` مرز بازکردن package محلی و snapshot immutable را تعریف می‌کنند. همان snapshot باید برای enumerate و extract استفاده شود؛ extraction باید hash/size را حین نوشتن دوباره بررسی کند و فقط داخل staging خصوصی بنویسد.
+- این قراردادها هنوز reader مبتنی بر ZIP/TAR یا extractor واقعی نیستند؛ تا پیاده‌سازی و آزمون adapter، بازکردن و نصب archive پشتیبانی‌شده نیست.
+
 - این برش هنوز archive format را باز نمی‌کند و چیزی استخراج نمی‌کند. تولیدکنندهٔ `PackageArchiveEntry` باید reader قابل‌اعتماد میزبان باشد و metadata را از همان snapshot immutable بسته‌ای استخراج کند که بعداً برای extraction استفاده می‌شود؛ در غیر این صورت TOCTOU باقی می‌ماند. تا زمان پیاده‌سازی reader/extractor و تست آن، نصب package پشتیبانی‌شده نیست.
 
 ## 6. پروتکل تراکنشی ارتقا
