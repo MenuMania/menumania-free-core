@@ -134,6 +134,7 @@ Updater عمومی به DB یا filesystem خاص وابسته نمی‌شود. 
 - backup و verification/restore؛
 - اجرای migration و postcondition check؛
 - atomic pointer switch و مشاهدهٔ release فعال؛
+- پاک‌سازی امن release غیرفعال و اثبات این‌که release مورد حذف، active pointer نیست؛
 - health verification و journal durable.
 
 اگر adapter نتواند هر قابلیت ضروری را تضمین کند، profile برای آن نوع upgrade پشتیبانی‌شده محسوب نمی‌شود و Updater باید آن را رد کند. صرف وجود interface یا بازگشت true بدون verification واقعی کافی نیست.
