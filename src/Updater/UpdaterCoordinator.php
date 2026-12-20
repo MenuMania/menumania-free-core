@@ -137,6 +137,9 @@ final class UpdaterCoordinator
                 $manifest->targetVersion()
             );
             $stagingDirectory = null;
+            if ($this->releaseManager->findRelease($manifest->targetVersion()) !== $releasePath) {
+                throw new UpdaterException('The promoted release cannot be found at its signed target version.');
+            }
 
             $operationId = 'update-' . bin2hex(random_bytes(16));
             $now = $this->clock->now();
