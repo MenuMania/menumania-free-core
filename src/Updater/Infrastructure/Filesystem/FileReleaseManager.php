@@ -363,8 +363,6 @@ final class FileReleaseManager implements ReleaseManager
             }
             throw $failure;
         }
-
-        return $this->verifyPromotedDirectory($destination);
     }
 
     private function verifyPromotedDirectory(string $destination): string
