@@ -107,7 +107,30 @@ export default function App({ adapter }: AppProps) {
   };
 
   const itemCount = menu?.categories.reduce((total, category) => total + category.items.length, 0) ?? 0;
-  const activeCategories = menu?.categories.filter(category => category.active) ?? [];
+  const orderedCategories = menu?.categories.slice().sort((left, right) => left.sortOrder - right.sortOrder) ?? [];
+  const activeCategories = orderedCategories.filter(category => category.active);
+
+  const moveCategory = (categoryId: string, offset: -1 | 1) => {
+    if (!adapter) return;
+    const ids = orderedCategories.map(category => category.id);
+    const index = ids.indexOf(categoryId);
+    const target = index + offset;
+    if (index < 0 || target < 0 || target >= ids.length) return;
+    [ids[index], ids[target]] = [ids[target], ids[index]];
+    void perform(() => adapter.reorderCategories(ids), "ترتیب دسته‌بندی‌ها ذخیره شد.");
+  };
+
+  const moveItem = (categoryId: string, itemId: string, offset: -1 | 1) => {
+    if (!adapter) return;
+    const category = orderedCategories.find(candidate => candidate.id === categoryId);
+    if (!category) return;
+    const ids = category.items.slice().sort((left, right) => left.sortOrder - right.sortOrder).map(item => item.id);
+    const index = ids.indexOf(itemId);
+    const target = index + offset;
+    if (index < 0 || target < 0 || target >= ids.length) return;
+    [ids[index], ids[target]] = [ids[target], ids[index]];
+    void perform(() => adapter.reorderMenuItemsInCategory(categoryId, ids), "ترتیب آیتم‌ها ذخیره شد.");
+  };
 
   return (
     <main className="app-shell">
@@ -156,21 +179,25 @@ export default function App({ adapter }: AppProps) {
               <div className="form-actions"><Button variant="filled" disabled={busy} type="submit">ذخیره آیتم</Button><Button disabled={busy} onClick={() => {setEditingItemId(null);setItemDraft(emptyItemDraft());}}>انصراف</Button></div>
             </form>}
             {menu.categories.length === 0 && <div className="notice-state"><h3>هنوز دسته‌بندی‌ای ثبت نشده است</h3><p>برای شروع، اولین دسته‌بندی منو را اضافه کنید.</p></div>}
-            {menu.categories.length > 0 && <div className="category-list">{menu.categories.map(category => <article className="category-row" key={category.id}>
+            {menu.categories.length > 0 && <div className="category-list">{orderedCategories.map((category, categoryIndex) => <article className="category-row" key={category.id}>
               <div className="category-heading">
                 <div><h3>{category.title}</h3><span className="muted">{category.items.length} آیتم</span></div>
                 <div className="row-actions">
                   <span className={category.active ? "state-pill is-active" : "state-pill"}>{category.active ? "فعال" : "غیرفعال"}</span>
+                  <Button disabled={busy || categoryIndex === 0} aria-label={"انتقال دسته " + category.title + " به بالا"} onClick={() => moveCategory(category.id, -1)}>بالا</Button>
+                  <Button disabled={busy || categoryIndex === orderedCategories.length - 1} aria-label={"انتقال دسته " + category.title + " به پایین"} onClick={() => moveCategory(category.id, 1)}>پایین</Button>
                   <Button disabled={busy || !category.active} onClick={() => openCategoryForm(category.id,category.title)}>ویرایش</Button>
                   <Button variant="filled" disabled={busy} onClick={() => void perform(() => category.active ? adapter.deactivateCategory(category.id) : adapter.activateCategory(category.id), category.active ? "دسته‌بندی غیرفعال شد." : "دسته‌بندی فعال شد.")}>{category.active ? "غیرفعال‌کردن" : "فعال‌کردن"}</Button>
                   {category.active && <Button disabled={busy} onClick={() => openItemForm(category.id)}>افزودن آیتم</Button>}
                 </div>
               </div>
-              {category.items.length > 0 && <ul className="item-list">{category.items.map(item => <li className="item-row" key={item.id}>
+              {category.items.length > 0 && <ul className="item-list">{category.items.slice().sort((left, right) => left.sortOrder - right.sortOrder).map((item, itemIndex, orderedItems) => <li className="item-row" key={item.id}>
                 <div className="item-copy"><strong>{item.title}</strong>{item.description && <span className="muted">{item.description}</span>}</div>
                 <span className="item-price">{item.priceToman.toLocaleString("fa-IR")} تومان</span>
                 <div className="item-states"><span className={item.active ? "state-pill is-active" : "state-pill"}>{item.active ? "فعال" : "غیرفعال"}</span><span className={item.available ? "state-pill is-available" : "state-pill"}>{item.available ? "موجود" : "ناموجود"}</span></div>
                 <div className="row-actions item-actions">
+                  <Button disabled={busy || itemIndex === 0} aria-label={"انتقال " + item.title + " به بالا"} onClick={() => moveItem(category.id, item.id, -1)}>بالا</Button>
+                  <Button disabled={busy || itemIndex === orderedItems.length - 1} aria-label={"انتقال " + item.title + " به پایین"} onClick={() => moveItem(category.id, item.id, 1)}>پایین</Button>
                   <Button disabled={busy || !category.active || !item.active} onClick={() => openItemForm(category.id,item)}>ویرایش</Button>
                   <Button variant="filled" disabled={busy || !category.active} onClick={() => void perform(() => item.active ? adapter.deactivateMenuItem(item.id) : adapter.activateMenuItem(item.id), item.active ? "آیتم غیرفعال شد." : "آیتم فعال شد.")}>{item.active ? "غیرفعال‌کردن" : "فعال‌کردن"}</Button>
                   {category.active && item.active && activeCategories.length > 1 && <div className="move-control"><label htmlFor={"move-"+item.id}>انتقال به</label><select id={"move-"+item.id} aria-label={"انتقال "+item.title} value={moveTargets[item.id] ?? ""} onChange={event => setMoveTargets({...moveTargets,[item.id]:event.target.value})}><option value="">انتخاب دسته</option>{activeCategories.filter(target => target.id !== category.id).map(target => <option key={target.id} value={target.id}>{target.title}</option>)}</select><Button disabled={busy || !moveTargets[item.id]} onClick={() => void perform(() => adapter.moveMenuItem(item.id,moveTargets[item.id]),"آیتم جابه‌جا شد.")}>انتقال</Button></div>}
