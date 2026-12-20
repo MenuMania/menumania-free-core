@@ -1,0 +1,149 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MenuMania\FreeCore\Tests\Updater\Infrastructure\Filesystem;
+
+use MenuMania\FreeCore\Updater\Infrastructure\Filesystem\FileReleaseManager;
+use MenuMania\FreeCore\Updater\UpdaterException;
+use PHPUnit\Framework\TestCase;
+
+final class FileReleaseManagerTest extends TestCase
+{
+    private string $root;
+    private string $releases;
+    private string $staging;
+    private string $pointers;
+    private FileReleaseManager $manager;
+
+    protected function setUp(): void
+    {
+        $this->root = sys_get_temp_dir() . '/menumania-release-test-' . bin2hex(random_bytes(6));
+        mkdir($this->root, 0700);
+        $this->releases = $this->root . '/releases';
+        $this->staging = $this->root . '/staging';
+        $this->pointers = $this->root . '/public';
+        mkdir($this->releases, 0755);
+        mkdir($this->staging, 0700);
+        mkdir($this->pointers, 0755);
+        $this->manager = new FileReleaseManager(
+            $this->releases,
+            $this->staging,
+            $this->pointers . '/current'
+        );
+    }
+
+    protected function tearDown(): void
+    {
+        if (!isset($this->root) || !is_dir($this->root)) {
+            return;
+        }
+        $iterator = new \\RecursiveIteratorIterator(
+            new \\RecursiveDirectoryIterator($this->root, \\FilesystemIterator::SKIP_DOTS),
+            \\RecursiveIteratorIterator::CHILD_FIRST
+        );
+        foreach ($iterator as $item) {
+            $item->isDir() && !$item->isLink() ? @rmdir($item->getPathname()) : @unlink($item->getPathname());
+        }
+        @rmdir($this->root);
+    }
+
+    private function release(string $id): string
+    {
+        $stage = $this->manager->createStagingDirectory($id);
+        file_put_contents($stage . '/release.txt', $id);
+        return $this->manager->promoteStagingDirectory($stage, $id);
+    }
+
+    public function testPromotesPrivateStagingDirectoryToVersionedRelease(): void
+    {
+        $stage = $this->manager->createStagingDirectory('1.2.0');
+        self::assertSame(0700, fileperms($stage) & 0777);
+        file_put_contents($stage . '/app.php', 'release');
+        $release = $this->manager->promoteStagingDirectory($stage, '1.2.0');
+
+        self::assertSame(realpath($this->releases . '/1.2.0'), $release);
+        self::assertFileExists($release . '/app.php');
+        self::assertDirectoryDoesNotExist($stage);
+    }
+
+    public function testAtomicallyActivatesAndSwitchesBetweenVersionedReleases(): void
+    {
+        $first = $this->release('1.0.0');
+        $second = $this->release('2.0.0');
+
+        self::assertNull($this->manager->activeRelease());
+        $this->manager->activate($first);
+        self::assertSame($first, $this->manager->activeRelease());
+        self::assertTrue(is_link($this->pointers . '/current'));
+
+        $this->manager->activate($second);
+        self::assertSame($second, $this->manager->activeRelease());
+        self::assertFileExists($first . '/release.txt');
+        self::assertFileExists($second . '/release.txt');
+    }
+
+    public function testRestoresPreviousReleaseBySwitchingPointerBack(): void
+    {
+        $first = $this->release('1.0.0');
+        $second = $this->release('2.0.0');
+        $this->manager->activate($first);
+        $this->manager->activate($second);
+        $this->manager->activate($first);
+
+        self::assertSame($first, $this->manager->activeRelease());
+        self::assertDirectoryExists($second);
+    }
+
+    public function testRejectsReleaseIdentifierTraversal(): void
+    {
+        $this->expectException(UpdaterException::class);
+        $this->manager->createStagingDirectory('../outside');
+    }
+
+    public function testRejectsReleaseOutsideConfiguredRoot(): void
+    {
+        $outside = $this->root . '/outside';
+        mkdir($outside, 0700);
+
+        $this->expectException(UpdaterException::class);
+        $this->manager->activate($outside);
+    }
+
+    public function testRejectsExistingNonSymlinkActivePointer(): void
+    {
+        file_put_contents($this->pointers . '/current', 'not a symlink');
+        $release = $this->release('1.0.0');
+
+        $this->expectException(UpdaterException::class);
+        $this->manager->activate($release);
+    }
+
+    public function testRejectsExistingReleaseDirectoryWithoutOverwriting(): void
+    {
+        $stage = $this->manager->createStagingDirectory('1.0.0');
+        $this->release('1.0.0');
+
+        $this->expectException(UpdaterException::class);
+        $this->manager->promoteStagingDirectory($stage, '1.0.0');
+    }
+
+    public function testRejectsSymlinkReleaseTarget(): void
+    {
+        $outside = $this->root . '/outside';
+        mkdir($outside, 0700);
+        if (!@symlink($outside, $this->releases . '/linked')) {
+            self::markTestSkipped('Symlinks are not available in this test environment.');
+        }
+
+        $this->expectException(UpdaterException::class);
+        $this->manager->activate($this->releases . '/linked');
+    }
+
+    public function testRejectsNonPrivateStagingRoot(): void
+    {
+        chmod($this->staging, 0755);
+        $this->expectException(UpdaterException::class);
+        new FileReleaseManager($this->releases, $this->staging, $this->pointers . '/current');
+    }
+}
