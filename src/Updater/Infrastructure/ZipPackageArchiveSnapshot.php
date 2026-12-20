@@ -22,6 +22,7 @@ final class ZipPackageArchiveSnapshot implements PackageArchiveSnapshot
     private ?array $cachedEntries = null;
     /** @var array<string, int> */
     private array $fileIndexes = [];
+    private bool $archiveClosed = false;
     private bool $closed = false;
 
     public function __construct(\ZipArchive $archive, string $snapshotPath)
@@ -203,10 +204,12 @@ final class ZipPackageArchiveSnapshot implements PackageArchiveSnapshot
         if ($this->closed) {
             return;
         }
-        if (!$this->archive->close()) {
-            throw new UpdaterException('The immutable ZIP package snapshot could not be closed safely.');
+        if (!$this->archiveClosed) {
+            if (!$this->archive->close()) {
+                throw new UpdaterException('The immutable ZIP package snapshot could not be closed safely.');
+            }
+            $this->archiveClosed = true;
         }
-        $this->closed = true;
 
         clearstatcache(true, $this->snapshotPath);
         $stat = @lstat($this->snapshotPath);
@@ -215,6 +218,7 @@ final class ZipPackageArchiveSnapshot implements PackageArchiveSnapshot
             if ($entries === false || in_array(basename($this->snapshotPath), $entries, true)) {
                 throw new UpdaterException('The private ZIP snapshot file cannot be inspected after close.');
             }
+            $this->closed = true;
             return;
         }
         if (
@@ -231,25 +235,15 @@ final class ZipPackageArchiveSnapshot implements PackageArchiveSnapshot
         }
 
         clearstatcache(true, $this->snapshotPath);
-        $stat = @lstat($this->snapshotPath);
-        if ($stat === false) {
-            $entries = @scandir(dirname($this->snapshotPath));
-            if ($entries === false || in_array(basename($this->snapshotPath), $entries, true)) {
-                throw new UpdaterException('The private ZIP snapshot file cannot be inspected after close.');
-            }
-            return;
+        $remaining = @lstat($this->snapshotPath);
+        if ($remaining !== false) {
+            throw new UpdaterException('The private ZIP snapshot file remains after cleanup.');
         }
-        if (
-            (($stat['mode'] & 0170000) !== 0100000)
-            || is_link($this->snapshotPath)
-            || (($stat['mode'] & 0077) !== 0)
-            || $stat['nlink'] !== 1
-        ) {
-            throw new UpdaterException('The private ZIP snapshot file is unsafe during cleanup.');
+        $entries = @scandir(dirname($this->snapshotPath));
+        if ($entries === false || in_array(basename($this->snapshotPath), $entries, true)) {
+            throw new UpdaterException('The private ZIP snapshot file cannot be verified as removed.');
         }
-        if (!@unlink($this->snapshotPath)) {
-            throw new UpdaterException('The private ZIP snapshot file could not be removed.');
-        }
+        $this->closed = true;
     }
 
     private function hashEntry(string $name, int $index, int $expectedSize): string
@@ -438,7 +432,7 @@ final class ZipPackageArchiveSnapshot implements PackageArchiveSnapshot
 
     private function assertOpen(): void
     {
-        if ($this->closed) {
+        if ($this->closed || $this->archiveClosed) {
             throw new UpdaterException('The ZIP package snapshot is already closed.');
         }
     }
