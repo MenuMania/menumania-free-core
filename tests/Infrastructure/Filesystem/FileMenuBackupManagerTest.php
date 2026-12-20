@@ -168,8 +168,14 @@ final class FileMenuBackupManagerTest extends TestCase
         $firstId = $this->backups->createBackup('menu/opaque:1');
         $before = file_get_contents($this->backupPath($firstId));
 
+        $duplicateManager = new FileMenuBackupManager(
+            $this->repository,
+            new FixedBackupIdGenerator($firstId),
+            $this->directory
+        );
+
         try {
-            $this->backups->createBackup('menu/opaque:1');
+            $duplicateManager->createBackup('menu/opaque:1');
             self::fail('Duplicate backup identifiers must be rejected.');
         } catch (FileMenuBackupException $exception) {
             self::assertSame('A backup with this identifier already exists.', $exception->getMessage());
@@ -262,5 +268,21 @@ final class SequenceBackupIdGenerator implements IdGenerator
     public function generate(): string
     {
         return 'backup/opaque:' . $this->next++;
+    }
+}
+
+
+final class FixedBackupIdGenerator implements IdGenerator
+{
+    private string $id;
+
+    public function __construct(string $id)
+    {
+        $this->id = $id;
+    }
+
+    public function generate(): string
+    {
+        return $this->id;
     }
 }
