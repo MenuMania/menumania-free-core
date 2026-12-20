@@ -46,7 +46,7 @@ final class ZipPackageArchiveSnapshot implements PackageArchiveSnapshot
         $totalBytes = 0;
         for ($index = 0; $index < $count; $index++) {
             $stat = $this->archive->statIndex($index);
-            if ($stat === false || !isset($stat['name'], $stat['size'], $stat['comp_size'], $stat['comp_method'])) {
+            if ($stat === false) {
                 throw new UpdaterException('The ZIP archive contains unreadable entry metadata.');
             }
             $rawName = $stat['name'];
@@ -68,10 +68,10 @@ final class ZipPackageArchiveSnapshot implements PackageArchiveSnapshot
             if (!in_array($stat['comp_method'], [\ZipArchive::CM_STORE, \ZipArchive::CM_DEFLATE], true)) {
                 throw new UpdaterException('The ZIP archive uses an unsupported compression method.');
             }
-            if (!isset($stat['encryption_method']) || $stat['encryption_method'] !== 0) {
+            if ($stat['encryption_method'] !== 0) {
                 throw new UpdaterException('Encrypted or unverifiable ZIP entries are not supported.');
             }
-            if (!is_int($stat['size']) || !is_int($stat['comp_size']) || $stat['size'] < 0 || $stat['comp_size'] < 0) {
+            if ($stat['size'] < 0 || $stat['comp_size'] < 0) {
                 throw new UpdaterException('The ZIP archive contains invalid entry sizes.');
             }
 
@@ -232,7 +232,7 @@ final class ZipPackageArchiveSnapshot implements PackageArchiveSnapshot
     private function extractOne(int $index, string $target, int $expectedSize, string $expectedHash): void
     {
         $stat = $this->archive->statIndex($index);
-        if ($stat === false || !isset($stat['name']) || !is_string($stat['name'])) {
+        if ($stat === false) {
             throw new UpdaterException('A validated ZIP entry is no longer available.');
         }
         $input = $this->archive->getStream($stat['name']);
