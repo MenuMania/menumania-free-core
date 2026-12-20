@@ -21,4 +21,7 @@ interface MigrationBackupProvider
     public function verify(MigrationBackupReference $backup): void;
 
     public function restore(MigrationBackupReference $backup): void;
+
+    /** Throw unless the resource has been restored to the backup's exact source schema and contents. */
+    public function verifyRestored(MigrationBackupReference $backup): void;
 }
