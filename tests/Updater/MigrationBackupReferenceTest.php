@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace MenuMania\\FreeCore\\Tests\\Updater;
+namespace MenuMania\FreeCore\Tests\Updater;
 
-use MenuMania\\FreeCore\\Updater\\MigrationBackupReference;
-use MenuMania\\FreeCore\\Updater\\UpdaterException;
-use PHPUnit\\Framework\\TestCase;
+use MenuMania\FreeCore\Updater\MigrationBackupReference;
+use MenuMania\FreeCore\Updater\UpdaterException;
+use PHPUnit\Framework\TestCase;
 
 final class MigrationBackupReferenceTest extends TestCase
 {
