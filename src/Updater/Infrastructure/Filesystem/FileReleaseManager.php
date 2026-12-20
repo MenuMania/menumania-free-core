@@ -60,6 +60,7 @@ final class FileReleaseManager implements ReleaseManager
     public function createStagingDirectory(string $releaseId): string
     {
         self::assertReleaseId($releaseId);
+        self::directoryStat($this->stagingRoot, true);
         $path = $this->stagingRoot . DIRECTORY_SEPARATOR . $releaseId . '-' . bin2hex(random_bytes(12));
         if (!@mkdir($path, 0700)) {
             throw new UpdaterException('A private release staging directory could not be created.');
@@ -266,6 +267,8 @@ final class FileReleaseManager implements ReleaseManager
     public function promoteStagingDirectory(string $stagingDirectory, string $releaseId): string
     {
         self::assertReleaseId($releaseId);
+        self::directoryStat($this->releaseRoot, false);
+        self::directoryStat($this->stagingRoot, true);
         $sourceStat = @lstat($stagingDirectory);
         $source = realpath($stagingDirectory);
         if (
@@ -295,6 +298,7 @@ final class FileReleaseManager implements ReleaseManager
 
     private function verifyPromotedDirectory(string $destination): string
     {
+        self::directoryStat($this->releaseRoot, false);
         clearstatcache(true, $destination);
         $promoted = realpath($destination);
         $promotedStat = @lstat($destination);
@@ -344,6 +348,7 @@ final class FileReleaseManager implements ReleaseManager
 
     public function activeRelease(): ?string
     {
+        self::directoryStat($this->releaseRoot, false);
         $pointerParent = dirname($this->activePointer);
         self::directoryStat($pointerParent, false);
         clearstatcache(true, $this->activePointer);
@@ -385,6 +390,8 @@ final class FileReleaseManager implements ReleaseManager
 
     public function activate(string $releasePath): void
     {
+        self::directoryStat($this->releaseRoot, false);
+        self::directoryStat(dirname($this->activePointer), false);
         clearstatcache(true, $releasePath);
         $releaseStat = @lstat($releasePath);
         $release = realpath($releasePath);
@@ -432,6 +439,7 @@ final class FileReleaseManager implements ReleaseManager
     /** @return array{dev: int, mode: int} */
     private static function directoryStat(string $path, bool $private): array
     {
+        clearstatcache(true, $path);
         $stat = @lstat($path);
         $real = realpath($path);
         if (
