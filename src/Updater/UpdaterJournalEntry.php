@@ -64,6 +64,9 @@ final class UpdaterJournalEntry
         if ($stepId !== null) {
             self::assertIdentifier($stepId, 'migration step');
         }
+        if ($phase === self::PHASE_MIGRATING && $stepId === null) {
+            throw new UpdaterException('A migrating journal entry must identify its current migration step.');
+        }
         if (
             count($backupReferences) > 64
             || ($backupReferences !== [] && array_keys($backupReferences) !== range(0, count($backupReferences) - 1))
