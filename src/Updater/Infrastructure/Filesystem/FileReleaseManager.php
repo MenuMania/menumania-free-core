@@ -44,8 +44,12 @@ final class FileReleaseManager implements ReleaseManager
         }
         self::directoryStat($pointerParentInput, false);
         $pointerParent = realpath($pointerParentInput);
-        if ($pointerParent === false) {
-            throw new UpdaterException('The active release pointer directory is unavailable.');
+        if (
+            $pointerParent === false
+            || self::isWithin($pointerParent, $release)
+            || self::isWithin($pointerParent, $staging)
+        ) {
+            throw new UpdaterException('The active release pointer must be outside release and staging directories.');
         }
 
         $this->releaseRoot = $release;
