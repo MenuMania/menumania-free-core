@@ -6,6 +6,7 @@ namespace MenuMania\FreeCore\Updater\Infrastructure\Filesystem;
 
 use MenuMania\FreeCore\Updater\Contract\ReleaseManager;
 use MenuMania\FreeCore\Updater\UpdaterException;
+use Throwable;
 
 /**
  * Filesystem release layout using same-filesystem directory promotion and
@@ -349,7 +350,26 @@ final class FileReleaseManager implements ReleaseManager
         }
         // Freeze only after rename: moving a read-only directory across parents
         // can fail because the filesystem must update its '..' entry.
-        self::freezePrivateTree($destination);
+        try {
+            self::freezePrivateTree($destination);
+        } catch (Throwable $failure) {
+            try {
+                if ($this->activeRelease() === $destination) {
+                    throw new UpdaterException('A failed promotion unexpectedly became the active release.');
+                }
+                self::removePrivateTree($destination);
+                if (!@rmdir($destination)) {
+                    throw new UpdaterException('A failed inactive release could not be removed.');
+                }
+            } catch (Throwable $cleanupFailure) {
+                throw new UpdaterException(
+                    'A failed release promotion could not be cleaned safely; the inactive release was retained.',
+                    0,
+                    $cleanupFailure
+                );
+            }
+            throw $failure;
+        }
 
         return $this->verifyPromotedDirectory($destination);
     }
