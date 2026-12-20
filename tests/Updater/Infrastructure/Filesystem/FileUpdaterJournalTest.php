@@ -7,6 +7,7 @@ namespace MenuMania\FreeCore\Tests\Updater\Infrastructure\Filesystem;
 use DateTimeImmutable;
 use MenuMania\FreeCore\Updater\Contract\UpdaterJournal;
 use MenuMania\FreeCore\Updater\Infrastructure\Filesystem\FileUpdaterJournal;
+use MenuMania\FreeCore\Updater\MigrationBackupReference;
 use MenuMania\FreeCore\Updater\UpdaterException;
 use MenuMania\FreeCore\Updater\UpdaterJournalEntry;
 use PHPUnit\Framework\TestCase;
@@ -40,6 +41,11 @@ final class FileUpdaterJournalTest extends TestCase
         @rmdir($this->root);
     }
 
+    private function backupReference(string $id, string $resource = 'menu', int $schemaVersion = 1): MigrationBackupReference
+    {
+        return new MigrationBackupReference($id, $resource, $schemaVersion, hash('sha256', $id));
+    }
+
     private function entry(
         string $phase,
         string $updatedAt,
@@ -69,7 +75,7 @@ final class FileUpdaterJournalTest extends TestCase
 
         $preflighted = $this->entry(UpdaterJournalEntry::PHASE_PREFLIGHTED, '2026-12-20T02:10:01+00:00');
         $this->journal->update($preflighted);
-        $backedUp = $this->entry(UpdaterJournalEntry::PHASE_BACKED_UP, '2026-12-20T02:10:02+00:00', null, ['backup-menu-1']);
+        $backedUp = $this->entry(UpdaterJournalEntry::PHASE_BACKED_UP, '2026-12-20T02:10:02+00:00', null, [$this->backupReference('backup-menu-1')]);
         $this->journal->update($backedUp);
         $migrating = $this->entry(UpdaterJournalEntry::PHASE_MIGRATING, '2026-12-20T02:10:03+00:00', 'menu-1-2', ['backup-menu-1']);
         $this->journal->update($migrating);
@@ -122,9 +128,9 @@ final class FileUpdaterJournalTest extends TestCase
         $this->journal->begin($this->entry(UpdaterJournalEntry::PHASE_CREATED, '2026-12-20T02:10:00+00:00'));
         $backedUp = $this->entry(UpdaterJournalEntry::PHASE_PREFLIGHTED, '2026-12-20T02:10:01+00:00');
         $this->journal->update($backedUp);
-        $backedUp = $this->entry(UpdaterJournalEntry::PHASE_BACKED_UP, '2026-12-20T02:10:02+00:00', null, ['backup-a', 'backup-b']);
+        $backedUp = $this->entry(UpdaterJournalEntry::PHASE_BACKED_UP, '2026-12-20T02:10:02+00:00', null, [$this->backupReference('backup-a'), $this->backupReference('backup-b')]);
         $this->journal->update($backedUp);
-        $invalid = $this->entry(UpdaterJournalEntry::PHASE_MIGRATING, '2026-12-20T02:10:03+00:00', 'menu-step', ['backup-b']);
+        $invalid = $this->entry(UpdaterJournalEntry::PHASE_MIGRATING, '2026-12-20T02:10:03+00:00', 'menu-step', [$this->backupReference('backup-b')]);
 
         $this->expectException(UpdaterException::class);
         $this->journal->update($invalid);
