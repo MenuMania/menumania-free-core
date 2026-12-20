@@ -229,8 +229,8 @@ final class FileReleaseManager implements ReleaseManager
             $stat === false
             || (($stat['mode'] & 0170000) !== 0040000)
             || is_link($directory)
-            || (($stat['mode'] & 0222) !== 0)
-            || (($stat['mode'] & 07000) !== 0)
+            || self::hasModeBits($stat['mode'], 0222)
+            || self::hasModeBits($stat['mode'], 07000)
             || (($stat['mode'] & 0777) !== 0555)
         ) {
             throw new UpdaterException('A versioned release directory is not private and read-only.');
@@ -247,7 +247,7 @@ final class FileReleaseManager implements ReleaseManager
             $path = $directory . DIRECTORY_SEPARATOR . $entry;
             clearstatcache(true, $path);
             $child = @lstat($path);
-            if ($child === false || is_link($path) || (($child['mode'] & 0222) !== 0) || (($child['mode'] & 07000) !== 0)) {
+            if ($child === false || is_link($path) || self::hasModeBits($child['mode'], 0222) || self::hasModeBits($child['mode'], 07000)) {
                 throw new UpdaterException('A versioned release contains a linked or non-private entry.');
             }
 
@@ -259,8 +259,8 @@ final class FileReleaseManager implements ReleaseManager
             if (
                 $type !== 0100000
                 || $child['nlink'] !== 1
-                || (($child['mode'] & 0222) !== 0)
-                || (($child['mode'] & 07000) !== 0)
+                || self::hasModeBits($child['mode'], 0222)
+                || self::hasModeBits($child['mode'], 07000)
                 || (($child['mode'] & 0777) !== 0444)
             ) {
                 throw new UpdaterException('A versioned release file is not a private read-only regular file.');
@@ -294,8 +294,13 @@ final class FileReleaseManager implements ReleaseManager
             throw new UpdaterException('The target release directory already exists.');
         }
         self::freezePrivateTree($source);
+        error_clear_last();
         if (!@rename($source, $destination)) {
-            throw new UpdaterException('The staged release could not be promoted atomically.');
+            $lastError = error_get_last();
+            $reason = is_array($lastError) && isset($lastError['message'])
+                ? $lastError['message']
+                : 'unknown filesystem error';
+            throw new UpdaterException('The staged release could not be promoted atomically: ' . $reason);
         }
 
         return $this->verifyPromotedDirectory($destination);
@@ -462,6 +467,12 @@ final class FileReleaseManager implements ReleaseManager
         }
 
         return ['dev' => $stat['dev'], 'mode' => $stat['mode']];
+    }
+
+
+    private static function hasModeBits(int $mode, int $mask): bool
+    {
+        return ($mode & $mask) > 0;
     }
 
     private static function assertReleaseId(string $releaseId): void
