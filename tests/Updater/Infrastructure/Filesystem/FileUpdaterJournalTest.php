@@ -128,7 +128,7 @@ final class FileUpdaterJournalTest extends TestCase
         $this->journal->begin($this->entry(UpdaterJournalEntry::PHASE_CREATED, '2026-12-20T02:10:00+00:00'));
         $backedUp = $this->entry(UpdaterJournalEntry::PHASE_PREFLIGHTED, '2026-12-20T02:10:01+00:00');
         $this->journal->update($backedUp);
-        $backedUp = $this->entry(UpdaterJournalEntry::PHASE_BACKED_UP, '2026-12-20T02:10:02+00:00', null, [$this->backupReference('backup-a'), $this->backupReference('backup-b')]);
+        $backedUp = $this->entry(UpdaterJournalEntry::PHASE_BACKED_UP, '2026-12-20T02:10:02+00:00', null, [$this->backupReference('backup-a'), $this->backupReference('backup-b', 'ticket')]);
         $this->journal->update($backedUp);
         $invalid = $this->entry(UpdaterJournalEntry::PHASE_MIGRATING, '2026-12-20T02:10:03+00:00', 'menu-step', [$this->backupReference('backup-b')]);
 
