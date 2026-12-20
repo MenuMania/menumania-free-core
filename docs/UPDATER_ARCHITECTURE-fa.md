@@ -147,3 +147,20 @@ Updater عمومی به DB یا filesystem خاص وابسته نمی‌شود. 
 - اجرای migration غیرقابل‌بازگشت بدون backup/restore معتبر.
 
 هیچ تست دستی یا deployment ادعا نمی‌شود. تمام ادعاهای سازگاری و امنیت باید از تست خودکار و قرارداد adapter پشتیبانی شوند.
+
+
+## ۱۰. قالب بسته و ZIP Reader (تصمیم مالک: ۲۰۲۶-۱۲-۲۰)
+
+قالب بستهٔ محلی **ZIP** است. پیاده‌سازی reader فقط با PHP ext-zip انجام می‌شود؛ نبود extension یا خطای بازکردن archive باعث توقف امن است و fallback دیگری وجود ندارد.
+
+- فایل ورودی باید regular file باشد؛ symlink، ورودی غیرعادی و فایل خارج از سقف اندازه رد می‌شود.
+- Reader ورودی را از file handle بررسی‌شده به یک snapshot تصادفی با مجوز 0600 در دایرکتوری از پیش provision شده و private کپی می‌کند. مسیر snapshot، بیرون release tree و persistent state است.
+- همان ZipArchive handle بازشده روی snapshot خصوصی برای enumeration و extraction استفاده می‌شود؛ archive اصلی بعد از snapshot دیگر منبع extraction نیست.
+- entry count، نام ASCII، مسیر، نوع entry، روش compression، encryption، اندازهٔ هر فایل و مجموع uncompressed bytes محدود و بررسی می‌شوند.
+- فقط Store و Deflate پذیرفته می‌شوند؛ entryهای symlink، special، نام تکراری یا collision پس از lowercase رد می‌شوند.
+- پیش از extraction، metadata و hash همهٔ فایل‌ها با manifest امضاشده و allowlist ثابت host تطبیق داده می‌شود. در حین extraction نیز اندازه و SHA-256 دوباره محاسبه می‌شوند.
+- staging باید از قبل وجود داشته و private باشد. دایرکتوری‌های لازم با مجوز 0700 و فایل‌ها با 0600 ساخته می‌شوند؛ overwrite فایل موجود مجاز نیست.
+- Snapshot با `close()` بسته و فایل موقت خصوصی حذف می‌شود. caller باید در تمام مسیرها، از جمله exception، `close()` را در `finally` فراخوانی کند.
+- CI برای PHP 8.0 تا 8.3 و job پوشش، ext-zip را نصب می‌کند تا تست adapter واقعاً اجرا شود.
+
+این adapter هنوز release installer، pointer switch، migration executor، journal، maintenance/quiescence یا rollback هماهنگ نیست. وجود ZIP Reader به‌تنهایی مجوز نصب یا به‌روزرسانی واقعی ایجاد نمی‌کند.
