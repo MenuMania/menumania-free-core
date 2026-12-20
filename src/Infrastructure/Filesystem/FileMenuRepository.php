@@ -177,6 +177,34 @@ final class FileMenuRepository implements MenuRepository, MediaRetentionReposito
     }
 
 
+
+    public function registerMediaReference(string $reference, DateTimeImmutable $storedAt): void
+    {
+        $reference = trim($reference);
+        if ($reference === '') {
+            throw new FileMenuRepositoryException('A media reference is required.');
+        }
+
+        $lock = $this->openLock("\0media-retention-coordination");
+        try {
+            if (!flock($lock, LOCK_EX)) {
+                throw new FileMenuRepositoryException('The repository could not be locked for media registration.');
+            }
+
+            $state = $this->readMediaRetentionState();
+            $key = hash('sha256', $reference);
+            $active = $this->scanActiveMediaReferences();
+            $state['entries'][$key] = [
+                'reference' => $reference,
+                'retired_at' => isset($active[$key]) ? null : $storedAt->getTimestamp(),
+            ];
+            $this->writeMediaRetentionState($state);
+        } finally {
+            flock($lock, LOCK_UN);
+            fclose($lock);
+        }
+    }
+
     /**
      * @param callable(string): void $deleteMedia
      */

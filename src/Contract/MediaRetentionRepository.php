@@ -16,6 +16,12 @@ use DateTimeImmutable;
 interface MediaRetentionRepository
 {
     /**
+     * Register a newly stored media object. Objects not yet attached to a Menu
+     * begin their retention period at storage time.
+     */
+    public function registerMediaReference(string $reference, DateTimeImmutable $storedAt): void;
+
+    /**
      * Delete media that has had no reference in any current Menu for at least
      * the requested retention period. A reference reintroduced by a Menu save
      * is active again and its retirement clock is reset.
