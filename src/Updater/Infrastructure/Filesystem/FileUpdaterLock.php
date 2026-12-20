@@ -116,11 +116,39 @@ final class FileUpdaterLock implements UpdaterLock
         }
 
         $handle = $this->handle;
-        $this->handle = null;
+        self::assertLockFileIdentity($handle, $this->lockPath);
         $unlocked = @flock($handle, LOCK_UN);
         $closed = @fclose($handle);
+        if (!is_resource($handle)) {
+            $this->handle = null;
+        }
         if (!$unlocked || !$closed) {
             throw new UpdaterException('The updater lock could not be released cleanly.');
+        }
+    }
+
+    /**
+     * @param resource $handle
+     */
+    private static function assertLockFileIdentity($handle, string $path): void
+    {
+        $openedStat = fstat($handle);
+        clearstatcache(true, $path);
+        $pathStat = @lstat($path);
+        if (
+            $openedStat === false
+            || $pathStat === false
+            || (($openedStat['mode'] & 0170000) !== 0100000)
+            || (($pathStat['mode'] & 0170000) !== 0100000)
+            || $openedStat['dev'] !== $pathStat['dev']
+            || $openedStat['ino'] !== $pathStat['ino']
+            || $openedStat['nlink'] !== 1
+            || $pathStat['nlink'] !== 1
+            || is_link($path)
+            || (($pathStat['mode'] & 0077) !== 0)
+            || (($pathStat['mode'] & 07000) !== 0)
+        ) {
+            throw new UpdaterException('The updater lock path changed while the lock was held.');
         }
     }
 
