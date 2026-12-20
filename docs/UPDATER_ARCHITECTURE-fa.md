@@ -36,6 +36,17 @@ Manifest باید schema version، شناسه و نسخهٔ بسته، نسخه�
 - allowlist مسیرها در deployment profile ثابت است؛ manifest یا package نمی‌تواند آن را گسترش دهد.
 - package حق نوشتن config، secrets، data، media، backups، logs یا updater control area را ندارد.
 
+
+
+### Signed data-schema declaration (manifest schema v2)
+
+- Schema v1 فاقد migration declaration است و فقط برای packageهایی معتبر است که ساختار داده را تغییر نمی‌دهند.
+- Schema v2 فیلد اجباری `data_schema` دارد با سه بخش `source_versions`، `target_versions` و `steps`.
+- هر map نسخه، resource name را به عدد schema version غیرمنفی نگاشت می‌کند؛ حداکثر 64 resource مجاز است.
+- هر step دقیقاً شامل `id`، `resource`، `from_version`، `to_version` و `required_free_bytes` است؛ حداکثر 256 step و ترتیب list امضاشده است.
+- `MigrationPlan` زنجیرهٔ هر resource را از source تا target بدون gap، downgrade، تکرار ID یا resource undeclared بررسی می‌کند. اگر داده تغییر نمی‌کند، source و target هر resource برابر و steps خالی هستند.
+- کل `data_schema` بخشی از canonical manifest و امضای Ed25519 است؛ package نمی‌تواند migration خارج از این declaration اجرا کند. کد اجرایی migration در package manifest قرار نمی‌گیرد و host باید implementationهای مجاز را با step ID و metadata تطبیق دهد.
+
 ## 4. نسخه‌بندی مستقل برنامه و داده
 
 Updater دو version را مستقل ثبت می‌کند:
