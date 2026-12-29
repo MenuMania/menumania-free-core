@@ -133,11 +133,11 @@ export default function App({ adapter }: AppProps) {
   };
 
   return (
-    <main className="app-shell">
+    <main className="app-shell" data-theme="light">
       <header className="topbar glass-surface">
         <a className="brand" href="#" aria-label="MenuMania"><span className="brand-mark" aria-hidden="true">M</span><span>MenuMania</span></a>
         <div className="topbar-caption">پنل مدیریت کافه</div>
-        <span className="connection-indicator"><span className="status-dot" aria-hidden="true" />{adapter ? "اتصال میزبان" : "در انتظار اتصال میزبان"}</span>
+        {!adapter && <span className="connection-indicator"><span className="status-dot" aria-hidden="true" />در انتظار اتصال میزبان</span>}
       </header>
       <div className="page-content">
         <section className="welcome-row">
@@ -145,9 +145,8 @@ export default function App({ adapter }: AppProps) {
           {menu && <span className={menu.active ? "state-pill is-active" : "state-pill"}>{menu.active ? "منو فعال" : "منو غیرفعال"}</span>}
         </section>
         <section className="summary-grid" aria-label="خلاصه منو">
-          <article className="summary-card glass-surface"><span className="summary-label">دسته‌بندی‌ها</span><strong>{menu ? menu.categories.length : "—"}</strong></article>
-          <article className="summary-card glass-surface"><span className="summary-label">آیتم‌ها</span><strong>{menu ? itemCount : "—"}</strong></article>
-          <article className="summary-card glass-surface"><span className="summary-label">وضعیت اتصال</span><strong className="summary-value">{adapter ? "متصل" : "آماده‌سازی"}</strong></article>
+          <article className="summary-card glass-surface"><span className="summary-label">دسته‌بندی‌ها</span><strong>{menu ? menu.categories.length.toLocaleString("fa-IR") : "—"}</strong></article>
+          <article className="summary-card glass-surface"><span className="summary-label">آیتم‌ها</span><strong>{menu ? itemCount.toLocaleString("fa-IR") : "—"}</strong></article>
         </section>
         <section className="content-card glass-surface" aria-live="polite">
           <div className="section-heading">
@@ -181,14 +180,14 @@ export default function App({ adapter }: AppProps) {
             {menu.categories.length === 0 && <div className="notice-state"><h3>هنوز دسته‌بندی‌ای ثبت نشده است</h3><p>برای شروع، اولین دسته‌بندی منو را اضافه کنید.</p></div>}
             {menu.categories.length > 0 && <div className="category-list">{orderedCategories.map((category, categoryIndex) => <article className="category-row" key={category.id}>
               <div className="category-heading">
-                <div><h3>{category.title}</h3><span className="muted">{category.items.length} آیتم</span></div>
+                <div><h3>{category.title}</h3><span className="muted">{category.items.length.toLocaleString("fa-IR")} آیتم</span></div>
                 <div className="row-actions">
                   <span className={category.active ? "state-pill is-active" : "state-pill"}>{category.active ? "فعال" : "غیرفعال"}</span>
-                  <Button disabled={busy || categoryIndex === 0} aria-label={"انتقال دسته " + category.title + " به بالا"} onClick={() => moveCategory(category.id, -1)}>بالا</Button>
-                  <Button disabled={busy || categoryIndex === orderedCategories.length - 1} aria-label={"انتقال دسته " + category.title + " به پایین"} onClick={() => moveCategory(category.id, 1)}>پایین</Button>
-                  <Button disabled={busy || !category.active} onClick={() => openCategoryForm(category.id,category.title)}>ویرایش</Button>
-                  <Button variant="filled" disabled={busy} onClick={() => void perform(() => category.active ? adapter.deactivateCategory(category.id) : adapter.activateCategory(category.id), category.active ? "دسته‌بندی غیرفعال شد." : "دسته‌بندی فعال شد.")}>{category.active ? "غیرفعال‌کردن" : "فعال‌کردن"}</Button>
-                  {category.active && <Button disabled={busy} onClick={() => openItemForm(category.id)}>افزودن آیتم</Button>}
+                  <Button size="sm" disabled={busy || categoryIndex === 0} aria-label={"انتقال دسته " + category.title + " به بالا"} onClick={() => moveCategory(category.id, -1)}>↑</Button>
+                  <Button size="sm" disabled={busy || categoryIndex === orderedCategories.length - 1} aria-label={"انتقال دسته " + category.title + " به پایین"} onClick={() => moveCategory(category.id, 1)}>↓</Button>
+                  <Button size="sm" disabled={busy || !category.active} onClick={() => openCategoryForm(category.id,category.title)}>ویرایش</Button>
+                  <Button size="sm" disabled={busy} onClick={() => void perform(() => category.active ? adapter.deactivateCategory(category.id) : adapter.activateCategory(category.id), category.active ? "دسته‌بندی غیرفعال شد." : "دسته‌بندی فعال شد.")}>{category.active ? "غیرفعال‌کردن" : "فعال‌کردن"}</Button>
+                  {category.active && <Button size="sm" disabled={busy} onClick={() => openItemForm(category.id)}>افزودن آیتم</Button>}
                 </div>
               </div>
               {category.items.length > 0 && <ul className="item-list">{category.items.slice().sort((left, right) => left.sortOrder - right.sortOrder).map((item, itemIndex, orderedItems) => <li className="item-row" key={item.id}>
@@ -196,17 +195,17 @@ export default function App({ adapter }: AppProps) {
                 <span className="item-price">{item.priceToman.toLocaleString("fa-IR")} تومان</span>
                 <div className="item-states"><span className={item.active ? "state-pill is-active" : "state-pill"}>{item.active ? "فعال" : "غیرفعال"}</span><span className={item.available ? "state-pill is-available" : "state-pill"}>{item.available ? "موجود" : "ناموجود"}</span></div>
                 <div className="row-actions item-actions">
-                  <Button disabled={busy || itemIndex === 0} aria-label={"انتقال " + item.title + " به بالا"} onClick={() => moveItem(category.id, item.id, -1)}>بالا</Button>
-                  <Button disabled={busy || itemIndex === orderedItems.length - 1} aria-label={"انتقال " + item.title + " به پایین"} onClick={() => moveItem(category.id, item.id, 1)}>پایین</Button>
-                  <Button disabled={busy || !category.active || !item.active} onClick={() => openItemForm(category.id,item)}>ویرایش</Button>
-                  <Button variant="filled" disabled={busy || !category.active} onClick={() => void perform(() => item.active ? adapter.deactivateMenuItem(item.id) : adapter.activateMenuItem(item.id), item.active ? "آیتم غیرفعال شد." : "آیتم فعال شد.")}>{item.active ? "غیرفعال‌کردن" : "فعال‌کردن"}</Button>
-                  {category.active && item.active && activeCategories.length > 1 && <div className="move-control"><label htmlFor={"move-"+item.id}>انتقال به</label><select id={"move-"+item.id} aria-label={"انتقال "+item.title} value={moveTargets[item.id] ?? ""} onChange={event => setMoveTargets({...moveTargets,[item.id]:event.target.value})}><option value="">انتخاب دسته</option>{activeCategories.filter(target => target.id !== category.id).map(target => <option key={target.id} value={target.id}>{target.title}</option>)}</select><Button disabled={busy || !moveTargets[item.id]} onClick={() => void perform(() => adapter.moveMenuItem(item.id,moveTargets[item.id]),"آیتم جابه‌جا شد.")}>انتقال</Button></div>}
+                  <Button size="sm" disabled={busy || itemIndex === 0} aria-label={"انتقال " + item.title + " به بالا"} onClick={() => moveItem(category.id, item.id, -1)}>↑</Button>
+                  <Button size="sm" disabled={busy || itemIndex === orderedItems.length - 1} aria-label={"انتقال " + item.title + " به پایین"} onClick={() => moveItem(category.id, item.id, 1)}>↓</Button>
+                  <Button size="sm" disabled={busy || !category.active || !item.active} onClick={() => openItemForm(category.id,item)}>ویرایش</Button>
+                  <Button size="sm" disabled={busy || !category.active} onClick={() => void perform(() => item.active ? adapter.deactivateMenuItem(item.id) : adapter.activateMenuItem(item.id), item.active ? "آیتم غیرفعال شد." : "آیتم فعال شد.")}>{item.active ? "غیرفعال‌کردن" : "فعال‌کردن"}</Button>
+                  {category.active && item.active && activeCategories.length > 1 && <div className="move-control"><label htmlFor={"move-"+item.id}>انتقال به</label><select id={"move-"+item.id} aria-label={"انتقال "+item.title} value={moveTargets[item.id] ?? ""} onChange={event => setMoveTargets({...moveTargets,[item.id]:event.target.value})}><option value="">انتخاب دسته</option>{activeCategories.filter(target => target.id !== category.id).map(target => <option key={target.id} value={target.id}>{target.title}</option>)}</select><Button size="sm" disabled={busy || !moveTargets[item.id]} onClick={() => void perform(() => adapter.moveMenuItem(item.id,moveTargets[item.id]),"آیتم جابه‌جا شد.")}>انتقال</Button></div>}
                 </div>
               </li>)}</ul>}
             </article>)}</div>}
           </>}
         </section>
-        <footer className="page-footer">هستهٔ مشترک MenuMania · مستقل از محیط میزبانی</footer>
+        <footer className="page-footer">ساخته‌شده با منومانیا</footer>
       </div>
     </main>
   );
