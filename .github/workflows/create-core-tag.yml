@@ -1,10 +1,10 @@
-name: Create first Core version tag
+name: Create approved Core version tag
 
 on:
   workflow_dispatch:
     inputs:
       confirm_tag_creation:
-        description: "Confirm creation of the annotated v0.1.0 tag on the approved Core baseline"
+        description: "Confirm creation of the annotated v0.1.1 tag on the approved Core commit"
         required: true
         type: boolean
         default: false
@@ -14,7 +14,7 @@ permissions:
 
 jobs:
   create-tag:
-    name: Create approved v0.1.0 tag
+    name: Create approved v0.1.1 tag
     if: github.ref == 'refs/heads/main' && inputs.confirm_tag_creation == true
     runs-on: ubuntu-latest
     steps:
@@ -28,8 +28,8 @@ jobs:
       - name: Verify approved commit is in main and tag is absent
         shell: bash
         env:
-          EXPECTED_SHA: "aae39d9ae27c9e5c1feffedc7ccbcc4a4b56095f"
-          TAG_NAME: "v0.1.0"
+          EXPECTED_SHA: "e821186e1d40d7bb5692704de60f7aa3eab60ac3"
+          TAG_NAME: "v0.1.1"
         run: |
           set -euo pipefail
           git fetch origin main --tags
@@ -46,8 +46,8 @@ jobs:
       - name: Create and push annotated tag only
         shell: bash
         env:
-          EXPECTED_SHA: "aae39d9ae27c9e5c1feffedc7ccbcc4a4b56095f"
-          TAG_NAME: "v0.1.0"
+          EXPECTED_SHA: "e821186e1d40d7bb5692704de60f7aa3eab60ac3"
+          TAG_NAME: "v0.1.1"
         run: |
           set -euo pipefail
           git config user.name "github-actions[bot]"
@@ -58,8 +58,8 @@ jobs:
       - name: Verify created tag target
         shell: bash
         env:
-          EXPECTED_SHA: "aae39d9ae27c9e5c1feffedc7ccbcc4a4b56095f"
-          TAG_NAME: "v0.1.0"
+          EXPECTED_SHA: "e821186e1d40d7bb5692704de60f7aa3eab60ac3"
+          TAG_NAME: "v0.1.1"
         run: |
           set -euo pipefail
           git fetch origin "refs/tags/$TAG_NAME:refs/tags/$TAG_NAME"
