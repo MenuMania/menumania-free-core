@@ -94,9 +94,10 @@ export default function GuestMenu({ source = "/menu.json" }: Props) {
   if (!doc.menu.active) return <main className="guest-shell"><section className="guest-feedback">این منو در حال حاضر در دسترس نیست.</section></main>;
 
   const categories = visibleCategories(doc);
+  const hasImages = categories.some(category => category.items.some(item => item.imageUrl));
   return (
-    <main className="guest-shell">
-      <header className="guest-header"><p className="guest-eyebrow">MenuMania</p><h1>{doc.menu.title}</h1><p>منوی کافه</p></header>
+    <main className={"guest-shell" + (hasImages ? "" : " is-text-only")} data-theme="light">
+      <header className="guest-header"><p className="guest-eyebrow">MenuMania</p><h1>{doc.menu.title}</h1>{doc.menu.title.trim() !== "منوی کافه" && <p>منوی کافه</p>}</header>
       {categories.length === 0
         ? <section className="guest-empty">در حال حاضر آیتمی برای نمایش وجود ندارد.</section>
         : categories.map(category => (
@@ -111,9 +112,12 @@ export default function GuestMenu({ source = "/menu.json" }: Props) {
                     {item.description && <p className="guest-description">{item.description}</p>}
                     <p className="guest-price">{item.priceToman.toLocaleString("fa-IR")} تومان</p>
                     {item.available && (
-                      <label className="guest-note-label">یادداشت این آیتم <span>(فقط روی همین دستگاه)</span>
-                        <textarea rows={2} maxLength={500} value={notes[item.id] ?? ""} onChange={event => setNotes(current => ({ ...current, [item.id]: event.target.value }))} placeholder="یادداشت دلخواه…" />
-                      </label>
+                      <details className="guest-note">
+                        <summary>{notes[item.id] ? "یادداشت شما ✓" : "+ یادداشت"}</summary>
+                        <label className="guest-note-label">یادداشت این آیتم <span>(فقط روی همین دستگاه)</span>
+                          <textarea rows={2} maxLength={500} value={notes[item.id] ?? ""} onChange={event => setNotes(current => ({ ...current, [item.id]: event.target.value }))} placeholder="یادداشت دلخواه…" />
+                        </label>
+                      </details>
                     )}
                   </div>
                 </article>
